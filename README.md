@@ -109,4 +109,4 @@ python3 scripts/package.py
 
 [MIT](LICENSE) · Obrigado aos colaboradores do **MPRIS Now Playing** pelo transporte, pelo suporte MPRIS e pela base do painel. [Atribuições completas](plugin/io.github.pedrinhofps.greatspotify.sdPlugin/THIRD_PARTY_NOTICES.md) · [MPRIS](https://specifications.freedesktop.org/mpris/latest/) · [Taurilanzi](https://github.com/pedrinhofps/taurilanzi)
 
-Projeto independente de pedrinhofps, sem afiliação oficial com Spotify, Ulanzi ou Taurilanzi.
+Projeto independente de pedrinhofps, sem afiliação com Spotify, Ulanzi ou Taurilanzi e sem aprovação oficial dessas organizações.

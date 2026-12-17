@@ -4,7 +4,7 @@
 
 ### Português brasileiro
 
-Primeira versão pública planejada para o Taurilanzi no Linux, com 11 ações para a Ulanzi D200 e D200X.
+Primeira versão pública para o Taurilanzi no Linux, com 11 ações para a Ulanzi D200 e D200X.
 
 - Oito controles locais via MPRIS para reprodução, navegação, volume, silêncio, aleatório e repetição.
 - Curtir música e Playlists pela Spotify Web API opcional, com OAuth PKCE e armazenamento via Secret Service.
@@ -15,7 +15,7 @@ Primeira versão pública planejada para o Taurilanzi no Linux, com 11 ações p
 
 ### English
 
-Planned first public release for Taurilanzi on Linux, with 11 actions for the Ulanzi D200 and D200X.
+First public release for Taurilanzi on Linux, with 11 actions for the Ulanzi D200 and D200X.
 
 - Eight local MPRIS controls for playback, navigation, volume, mute, shuffle and repeat.
 - Like Track and Playlists through the optional Spotify Web API, with OAuth PKCE and Secret Service storage.
