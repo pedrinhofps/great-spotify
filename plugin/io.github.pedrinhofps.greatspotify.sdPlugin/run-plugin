@@ -1,0 +1,8 @@
+#!/bin/sh
+# Adaptado do launcher MIT do MPRIS Now Playing.
+# O Python do sistema usa bibliotecas e typelibs do sistema.
+unset LD_LIBRARY_PATH LD_PRELOAD GI_TYPELIB_PATH GIO_MODULE_DIR GIO_EXTRA_MODULES
+unset GDK_PIXBUF_MODULE_FILE GDK_PIXBUF_MODULEDIR GSETTINGS_SCHEMA_DIR
+unset GTK_EXE_PREFIX GTK_PATH GTK_IM_MODULE_FILE GTK_DATA_PREFIX
+cd -P -- "$(dirname -- "$0")" || exit 1
+exec /usr/bin/python3 -B -Es -m great_spotify "$@"

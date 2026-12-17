@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configurações do Great Spotify</title>
+  <link rel="stylesheet" href="inspector.css">
+</head>
+<body>
+  <main>
+    <form id="settings">
+      <output id="save-status" class="save-status" role="status" aria-live="polite">Aguardando o Taurilanzi.</output>
+      <details id="personal-panel" hidden>
+        <summary role="button" aria-expanded="false">Personalização compartilhada</summary>
+        <div class="section-content">
+          <details>
+            <summary role="button" aria-expanded="false">Copiar e colar</summary>
+            <div class="section-content">
+              <label class="setting-row"><span>Configurações</span><select id="personal-copy-mode">
+                <option value="visual">Aparência</option>
+                <option value="behavior">Comportamento</option>
+                <option value="all">Aparência e comportamento</option>
+              </select></label>
+              <div class="button-row">
+                <button id="personal-copy" type="button">Copiar deste botão</button>
+                <button id="personal-paste" type="button">Prévia antes de colar</button>
+              </div>
+            </div>
+          </details>
+
+          <details id="personal-documents">
+            <summary role="button" aria-expanded="false">Importar e exportar JSON</summary>
+            <div class="section-content">
+              <label class="setting-row"><span>Exportar</span><select id="personal-export-kind">
+                <option value="appearance">Aparência local</option>
+                <option value="action">Configurações locais completas</option>
+              </select></label>
+              <div class="button-row">
+                <button id="personal-export" type="button">Gerar JSON</button>
+                <a id="personal-download" download="great-spotify.json" hidden>Baixar JSON</a>
+              </div>
+              <label>Arquivo JSON (até 640 KiB)<input id="personal-json-file" type="file" accept=".json,application/json"></label>
+              <label>Conteúdo JSON<textarea id="personal-json" rows="4" spellcheck="false"></textarea></label>
+              <button id="personal-import" type="button">Prévia da importação</button>
+            </div>
+          </details>
+
+          <details id="personal-library">
+            <summary role="button" aria-expanded="false">Biblioteca de imagens</summary>
+            <div class="section-content">
+              <label>Pesquisar imagens<input id="personal-search" type="text" maxlength="64"></label>
+              <label>Imagens locais<select id="personal-image-list"></select></label>
+              <img id="personal-thumbnail" alt="Miniatura da imagem selecionada" width="88" height="88" hidden>
+              <output id="personal-usage"></output>
+              <label>Nome da imagem<input id="personal-image-name" type="text" maxlength="64"></label>
+              <div class="button-row">
+                <button id="personal-image-select" type="button">Usar na camada selecionada</button>
+                <button id="personal-image-rename" type="button">Renomear imagem</button>
+                <button id="personal-image-remove" type="button">Remover imagem sem uso</button>
+              </div>
+              <label>Importar imagem para a biblioteca (até 768 KiB)
+                <input id="personal-image-file" type="file" accept=".png,.jpg,.jpeg,.webp,.svg">
+              </label>
+            </div>
+          </details>
+
+          <div id="personal-review" class="section-content personal-review" hidden>
+            <p id="personal-review-text" class="hint"></p>
+            <img id="personal-review-image" alt="Prévia da configuração" width="100" height="100" hidden>
+            <details id="personal-ignored" hidden>
+              <summary role="button" aria-expanded="false">Campos ignorados</summary>
+              <ul id="personal-ignored-list"></ul>
+            </details>
+            <div class="button-row">
+              <button id="personal-apply" type="button">Confirmar</button>
+              <button id="personal-cancel" type="button">Cancelar</button>
+            </div>
+          </div>
+          <output id="personal-status" role="status" aria-live="polite"></output>
+        </div>
+      </details>
+      <details id="spotify-connection" hidden>
+        <summary id="spotify-summary" role="button" aria-expanded="false">Conta Spotify</summary>
+        <div class="section-content">
+          <output id="spotify-api-status" aria-live="polite">Aguardando o plugin…</output>
+          <output id="spotify-account" aria-live="polite"></output>
+          <label class="setting-row" for="spotify-client-id">Client ID
+            <input id="spotify-client-id" type="text" maxlength="32" autocomplete="off" spellcheck="false" disabled>
+          </label>
+          <label class="spotify-redirect-row" for="spotify-redirect">URI de redirecionamento
+            <input id="spotify-redirect" type="text" readonly value="http://127.0.0.1:8765/callback">
+          </label>
+          <button id="spotify-copy-uri" class="subtle" type="button">Copiar URI</button>
+          <p id="spotify-setup" class="hint">Cadastre a URI no Spotify Developer Dashboard e informe o Client ID. O navegador abre para autorizar playlists, biblioteca e reprodução.</p>
+          <div class="spotify-actions">
+            <button id="spotify-connect" type="button" disabled>Conectar conta Spotify</button>
+            <button id="spotify-cancel" class="subtle" type="button" hidden>Cancelar autorização</button>
+            <button id="spotify-disconnect" class="subtle" type="button" hidden>Desconectar conta</button>
+          </div>
+          <label id="spotify-library" class="setting-row" hidden>
+            Permitir curtir e descurtir músicas nesta conta
+            <input id="spotify-library-confirm" type="checkbox" disabled>
+          </label>
+          <output id="spotify-storage" class="hint"></output>
+          <output id="spotify-copy-status" class="hint" aria-live="polite"></output>
+        </div>
+      </details>
+      <details id="playlist-content" open hidden>
+        <summary role="button" aria-expanded="true">Conteúdo selecionado</summary>
+        <div class="section-content">
+          <input id="playlist-uri" type="hidden">
+          <output id="playlist-selected" aria-live="polite"></output>
+          <a id="playlist-link-out" target="_blank" rel="noopener noreferrer" hidden>Abrir conteúdo no Spotify</a>
+          <label id="playlist-mine-row" class="setting-row">Minhas playlists
+            <select id="playlist-mine" disabled></select>
+          </label>
+          <output id="playlist-mine-status" role="status" aria-live="polite"></output>
+          <button id="playlist-mine-retry" type="button" class="subtle" hidden>Tentar carregar novamente</button>
+          <details id="playlist-by-link">
+            <summary role="button" aria-expanded="false">Selecionar por link ou URI</summary>
+            <div class="section-content">
+              <label id="playlist-link-row" class="setting-row">Link ou URI do Spotify
+                <input id="playlist-link" type="text" maxlength="1024" autocomplete="off">
+              </label>
+              <button id="playlist-use-link" type="button">Usar link ou URI</button>
+              <button id="playlist-clear" type="button" class="subtle">Limpar seleção</button>
+            </div>
+          </details>
+          <details id="playlist-advanced">
+            <summary>Busca avançada</summary>
+            <div class="section-content">
+              <label class="setting-row">Origem
+                <select id="playlist-source">
+                  <option value="playlist">Playlists no catálogo</option>
+                  <option value="album">Álbuns no catálogo</option>
+                  <option value="track">Músicas no catálogo</option>
+                  <option value="saved">Faixas individuais de Músicas Curtidas</option>
+                </select>
+              </label>
+              <label class="setting-row">Pesquisar conteúdo
+                <input id="playlist-search" type="search" maxlength="100" autocomplete="off">
+              </label>
+              <div class="button-row">
+                <button id="playlist-prev" type="button" disabled>Página anterior</button>
+                <button id="playlist-next" type="button" disabled>Próxima página</button>
+                <button id="playlist-refresh" type="button">Atualizar resultados</button>
+              </div>
+              <label class="setting-row">Resultados <select id="playlist-results"></select></label>
+              <button id="playlist-select" type="button" disabled>Selecionar resultado</button>
+            </div>
+          </details>
+          <output id="playlist-execution" role="status" aria-live="polite"></output>
+          <output id="playlist-status" role="status" aria-live="polite"></output>
+        </div>
+      </details>
+      <details id="behavior-section" open hidden>
+        <summary id="behavior-title">Comportamento da ação</summary>
+        <div class="section-content">
+        <div id="previous-options" class="action-options" hidden>
+          <label>Ao pressionar
+            <select id="previous-mode" disabled>
+              <option value="previous">Solicitar a faixa anterior</option>
+              <option value="restart">Reiniciar a faixa atual</option>
+              <option value="threshold">Usar o tempo de reprodução</option>
+            </select>
+          </label>
+          <label id="threshold-row" hidden>Reiniciar a partir de (segundos)
+            <input id="restart-threshold" type="number" min="0" max="3600" step="1" required disabled>
+          </label>
+        </div>
+        <div id="volume-options" class="action-options" hidden>
+          <label>Passo de volume (pontos percentuais)
+            <input id="volume-step" type="number" min="1" max="100" step="1" required disabled>
+          </label>
+          <label><span id="volume-limit-label">Limite de volume (%)</span>
+            <input id="volume-limit" type="number" min="0" max="100" step="1" required disabled>
+          </label>
+        </div>
+        <div id="mute-options" class="action-options" hidden>
+          <label>Ao restaurar o som
+            <select id="restore-mode" disabled>
+              <option value="memory">Usar o volume anterior</option>
+              <option value="fixed">Usar um volume fixo</option>
+            </select>
+          </label>
+          <label id="restore-row" hidden>Volume fixo (%)
+            <input id="restore-volume" type="number" min="1" max="100" step="1" required disabled>
+          </label>
+        </div>
+        <div id="repeat-options" class="action-options" hidden>
+          <label>Ao pressionar
+            <select id="repeat-mode" disabled>
+              <option value="cycle">Seguir a sequência</option>
+              <option value="all">Somente repetir tudo</option>
+              <option value="one">Somente repetir uma faixa</option>
+            </select>
+          </label>
+          <label id="repeat-order-row" hidden>Sequência da repetição
+            <select id="repeat-order" disabled>
+              <option value="None,Playlist,Track">Desativada → Tudo → Uma faixa</option>
+              <option value="Playlist,Track">Tudo → Uma faixa</option>
+              <option value="None,Track">Desativada → Uma faixa</option>
+              <option value="None,Playlist">Desativada → Tudo</option>
+            </select>
+          </label>
+        </div>
+        <div id="wide-options" class="action-options" hidden>
+          <label id="wide-selection-row">Seleção
+            <select id="wide-player-mode" disabled>
+              <option value="auto">Automática por prioridade</option>
+              <option value="preferred">Player preferencial</option>
+              <option value="follow">Acompanhar reprodução</option>
+            </select>
+          </label>
+          <label id="wide-preferred-row" hidden>Preferencial
+            <input id="wide-preferred" type="text" placeholder="firefox" maxlength="512" spellcheck="false" disabled>
+          </label>
+          <label id="wide-priority-row">Prioridade
+            <input id="wide-priority" type="text" placeholder="spotify, firefox" maxlength="512" spellcheck="false" disabled>
+          </label>
+          <p class="hint">A seleção usa os players locais via MPRIS e dispensa Client ID. Em Automática, a ordem da lista vem primeiro. Preferencial exibe só o player indicado. Acompanhar reprodução dá preferência a quem está tocando. Separe os nomes por vírgulas.</p>
+          <label class="wide-advanced">Intervalo do progresso
+            <select id="wide-interval" disabled>
+              <option value="250">250 ms</option><option value="500">500 ms</option>
+              <option value="1000">1 s</option><option value="2000">2 s</option><option value="5000">5 s</option>
+            </select>
+          </label>
+        </div>
+          <button id="restore-behavior" class="subtle" type="button" disabled>Restaurar comportamento</button>
+          <details id="wide-animation" open class="wide-advanced" hidden>
+            <summary>Animações</summary>
+            <div class="section-content">
+              <label class="setting-row" for="wide-animation-ms">Transição de faixa (ms)
+                <input id="wide-animation-ms" type="number" min="0" max="2000" step="1" disabled>
+              </label>
+              <p class="hint">Use 0 para desativar. A transição suaviza a entrada dos textos e da barra.</p>
+              <button id="wide-restore-animation" class="subtle" type="button" disabled>Restaurar animação</button>
+            </div>
+          </details>
+        </div>
+      </details>
+      <div id="visual-options" class="visual-options" data-mode="basic" hidden>
+        <div class="editor-toolbar" role="group" aria-label="Nível de configuração">
+          <button id="visual-basic" type="button" aria-pressed="true">Básico</button>
+          <button id="visual-advanced" type="button" aria-pressed="false">Avançado</button>
+        </div>
+        <details id="visual-wide-content" hidden>
+          <summary>Conteúdo</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-wide-cover-row">Capa
+              <input id="visual-wide-cover" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-title-row">Título
+              <input id="visual-wide-title" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-artist-row">Artista ou canal
+              <input id="visual-wide-artist" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-album-row">Álbum
+              <input id="visual-wide-album" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-playback-row">Estado de reprodução
+              <input id="visual-wide-playback" type="checkbox" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-wide-idle-row">Mensagem sem mídia
+              <input id="visual-wide-idle" type="checkbox" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-wide-error-row">Aviso de conexão
+              <input id="visual-wide-error" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-volume-row">Volume atual
+              <input id="visual-wide-volume" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-shuffle-row">Aleatório
+              <input id="visual-wide-shuffle" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-repeat-row">Repetição
+              <input id="visual-wide-repeat" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-like-row" hidden>Estado de música curtida
+              <input id="visual-wide-like" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-unknown-row">Mostrar — quando indisponível
+              <input id="visual-wide-unknown" type="checkbox" disabled>
+            </label>
+            <button id="visual-reset-wide-content" class="subtle" type="button" disabled>Restaurar conteúdo</button>
+          </div>
+        </details>
+        <details id="visual-wide-layout-section" open hidden>
+          <summary>Layout</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-wide-layout-row">Composição
+              <select id="visual-wide-layout" disabled><option value="classic">Clássico</option><option value="reverse">Capa à direita</option><option value="compact">Sem capa</option><option value="center">Centralizado</option><option value="metadata">Foco em metadados</option></select>
+            </label>
+            <label class="setting-row" id="visual-wide-align-row">Alinhamento
+              <select id="visual-wide-align" disabled><option value="auto">Do layout</option><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select>
+            </label>
+            <label class="setting-row" id="visual-wide-margin-row">Margem (px)
+              <input id="visual-wide-margin" type="number" min="6" max="40" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-gap-row">Espaçamento (px)
+              <input id="visual-wide-gap" type="number" min="0" max="32" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-overflow-row">Título longo
+              <select id="visual-wide-overflow" disabled><option value="ellipsis">Corte com reticências</option><option value="clip">Corte direto</option><option value="scroll">Rolagem</option></select>
+            </label>
+            <label class="setting-row" id="visual-wide-speed-row">Velocidade da rolagem (px/s)
+              <input id="visual-wide-speed" type="number" min="8" max="96" step="1" disabled>
+            </label>
+            <details class="advanced-option">
+              <summary>Ordem vertical</summary>
+              <div class="section-content">
+                <p class="hint">Os itens com números menores aparecem primeiro.</p>
+            <label class="setting-row" id="visual-wide-playback-order-row">Reprodução
+              <input id="visual-wide-playback-order" type="number" min="0" max="99" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-title-order-row">Título
+              <input id="visual-wide-title-order" type="number" min="0" max="99" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-artist-order-row">Artista ou canal
+              <input id="visual-wide-artist-order" type="number" min="0" max="99" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-album-order-row">Álbum
+              <input id="visual-wide-album-order" type="number" min="0" max="99" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-custom-order-row">Texto personalizado
+              <input id="visual-wide-custom-order" type="number" min="0" max="99" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-indicators-order-row">Indicadores
+              <input id="visual-wide-indicators-order" type="number" min="0" max="99" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-progress-order-row">Barra
+              <input id="visual-wide-progress-order" type="number" min="0" max="99" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-times-order-row">Tempos
+              <input id="visual-wide-times-order" type="number" min="0" max="99" step="1" disabled>
+            </label>
+              </div>
+            </details>
+            <button id="visual-reset-wide-layout" class="subtle" type="button" disabled>Restaurar seção</button>
+          </div>
+        </details>
+        <details id="visual-wide-type-section" open class="advanced-option" hidden>
+          <summary>Tipografia</summary>
+          <div class="section-content">
+            <div class="setting-row" id="visual-wide-font-row">
+              <label for="visual-wide-font-family">Fonte do texto</label>
+              <div>
+                <select id="visual-wide-font-family" disabled></select>
+                <input id="visual-wide-font" type="text" aria-label="Nome da fonte instalada" maxlength="60" hidden disabled>
+              </div>
+            </div>
+            <label class="setting-row" id="visual-wide-text-row">Texto personalizado
+              <input id="visual-wide-text" type="text" maxlength="80" disabled>
+            </label>
+            <div class="wide-type-row" id="visual-wide-playback-style-row">
+              <label for="visual-wide-playback-color">Reprodução</label>
+              <div class="color-pair">
+                <input id="visual-wide-playback-color-picker" type="color" aria-label="Abrir seletor · Reprodução" disabled>
+                <input id="visual-wide-playback-color" type="text" maxlength="24" aria-label="Cor · Reprodução" placeholder="Destaque" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-playback-size" type="number" min="8" max="40" aria-label="Tamanho em px · Reprodução" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-title-style-row">
+              <label for="visual-wide-title-color">Título</label>
+              <div class="color-pair">
+                <input id="visual-wide-title-color-picker" type="color" aria-label="Abrir seletor · Título" disabled>
+                <input id="visual-wide-title-color" type="text" maxlength="24" aria-label="Cor · Título" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-title-size" type="number" min="8" max="40" aria-label="Tamanho em px · Título" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-artist-style-row">
+              <label for="visual-wide-artist-color">Artista ou canal</label>
+              <div class="color-pair">
+                <input id="visual-wide-artist-color-picker" type="color" aria-label="Abrir seletor · Artista ou canal" disabled>
+                <input id="visual-wide-artist-color" type="text" maxlength="24" aria-label="Cor · Artista ou canal" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-artist-size" type="number" min="8" max="40" aria-label="Tamanho em px · Artista ou canal" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-album-style-row">
+              <label for="visual-wide-album-color">Álbum</label>
+              <div class="color-pair">
+                <input id="visual-wide-album-color-picker" type="color" aria-label="Abrir seletor · Álbum" disabled>
+                <input id="visual-wide-album-color" type="text" maxlength="24" aria-label="Cor · Álbum" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-album-size" type="number" min="8" max="40" aria-label="Tamanho em px · Álbum" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-custom-style-row">
+              <label for="visual-wide-custom-color">Texto personalizado</label>
+              <div class="color-pair">
+                <input id="visual-wide-custom-color-picker" type="color" aria-label="Abrir seletor · Texto personalizado" disabled>
+                <input id="visual-wide-custom-color" type="text" maxlength="24" aria-label="Cor · Texto personalizado" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-custom-size" type="number" min="8" max="40" aria-label="Tamanho em px · Texto personalizado" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-volume-style-row">
+              <label for="visual-wide-volume-color">Volume</label>
+              <div class="color-pair">
+                <input id="visual-wide-volume-color-picker" type="color" aria-label="Abrir seletor · Volume" disabled>
+                <input id="visual-wide-volume-color" type="text" maxlength="24" aria-label="Cor · Volume" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-volume-size" type="number" min="8" max="40" aria-label="Tamanho em px · Volume" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-shuffle-style-row">
+              <label for="visual-wide-shuffle-color">Aleatório</label>
+              <div class="color-pair">
+                <input id="visual-wide-shuffle-color-picker" type="color" aria-label="Abrir seletor · Aleatório" disabled>
+                <input id="visual-wide-shuffle-color" type="text" maxlength="24" aria-label="Cor · Aleatório" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-shuffle-size" type="number" min="8" max="40" aria-label="Tamanho em px · Aleatório" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-repeat-style-row">
+              <label for="visual-wide-repeat-color">Repetição</label>
+              <div class="color-pair">
+                <input id="visual-wide-repeat-color-picker" type="color" aria-label="Abrir seletor · Repetição" disabled>
+                <input id="visual-wide-repeat-color" type="text" maxlength="24" aria-label="Cor · Repetição" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-repeat-size" type="number" min="8" max="40" aria-label="Tamanho em px · Repetição" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-like-style-row" hidden>
+              <label for="visual-wide-like-color">Curtida</label>
+              <div class="color-pair">
+                <input id="visual-wide-like-color-picker" type="color" aria-label="Abrir seletor · Curtida" disabled>
+                <input id="visual-wide-like-color" type="text" maxlength="24" aria-label="Cor · Curtida" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-like-size" type="number" min="8" max="40" aria-label="Tamanho em px · Curtida" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-elapsed-style-row">
+              <label for="visual-wide-elapsed-color">Tempo decorrido</label>
+              <div class="color-pair">
+                <input id="visual-wide-elapsed-color-picker" type="color" aria-label="Abrir seletor · Tempo decorrido" disabled>
+                <input id="visual-wide-elapsed-color" type="text" maxlength="24" aria-label="Cor · Tempo decorrido" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-elapsed-size" type="number" min="8" max="40" aria-label="Tamanho em px · Tempo decorrido" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-remaining-style-row">
+              <label for="visual-wide-remaining-color">Tempo restante</label>
+              <div class="color-pair">
+                <input id="visual-wide-remaining-color-picker" type="color" aria-label="Abrir seletor · Tempo restante" disabled>
+                <input id="visual-wide-remaining-color" type="text" maxlength="24" aria-label="Cor · Tempo restante" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-remaining-size" type="number" min="8" max="40" aria-label="Tamanho em px · Tempo restante" disabled>
+            </div>
+            <div class="wide-type-row" id="visual-wide-duration-style-row">
+              <label for="visual-wide-duration-color">Duração total</label>
+              <div class="color-pair">
+                <input id="visual-wide-duration-color-picker" type="color" aria-label="Abrir seletor · Duração total" disabled>
+                <input id="visual-wide-duration-color" type="text" maxlength="24" aria-label="Cor · Duração total" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+              <input id="visual-wide-duration-size" type="number" min="8" max="40" aria-label="Tamanho em px · Duração total" disabled>
+            </div>
+            <button id="visual-reset-wide-type" class="subtle" type="button" disabled>Restaurar seção</button>
+          </div>
+        </details>
+        <details id="visual-wide-progress-section" open hidden>
+          <summary>Barra de progresso e tempos</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-wide-progress-row">Barra de progresso
+              <input id="visual-wide-progress" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-elapsed-row">Tempo decorrido
+              <input id="visual-wide-elapsed" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-duration-row">Duração total
+              <input id="visual-wide-duration" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-remaining-row">Tempo restante
+              <input id="visual-wide-remaining" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-bar-width-row">Espessura da barra (px)
+              <input id="visual-wide-bar-width" type="number" min="1" max="20" step="1" disabled>
+            </label>
+            <div class="setting-row" id="visual-wide-bar-color-row">
+              <label for="visual-wide-bar-color">Cor da barra</label>
+              <div class="color-pair">
+                <input id="visual-wide-bar-color-picker" type="color" aria-label="Abrir seletor · Cor da barra" disabled>
+                <input id="visual-wide-bar-color" type="text" maxlength="24" placeholder="Destaque" spellcheck="false" disabled>
+              </div>
+            </div>
+            <button id="visual-reset-wide-progress" class="subtle" type="button" disabled>Restaurar seção</button>
+          </div>
+        </details>
+        <details id="visual-preview-section" open>
+          <summary id="visual-preview-title">Prévia</summary>
+          <div class="section-content visual-preview">
+            <div class="preview-frame"><img id="visual-preview" width="196" height="196" alt="Prévia da tecla quadrada" hidden></div>
+            <div class="preview-info">
+              <label for="visual-preview-state">Estado da prévia</label>
+              <select id="visual-preview-state" disabled>
+                <option value="actual">Atual</option>
+                <option id="visual-preview-ready" value="ready">Disponível</option>
+                <option id="visual-preview-low" value="low" hidden>Volume baixo (exemplo)</option>
+                <option id="visual-preview-high" value="high" hidden>Volume alto (exemplo)</option>
+                <option id="visual-preview-off" value="off" hidden>Inativo (exemplo)</option>
+                <option id="visual-preview-on" value="on" hidden>Ativo (exemplo)</option>
+                <option id="visual-preview-one" value="one" hidden>Uma faixa (exemplo)</option>
+                <option id="visual-preview-pressed" value="pressed" hidden>Pressão (exemplo)</option>
+                <option id="visual-preview-temporary-volume" value="temporary-volume" hidden>Volume temporário (exemplo)</option>
+                <option id="visual-preview-error" value="error" hidden>Falha no comando (exemplo)</option>
+                <option id="visual-preview-playing" value="playing" hidden>Reproduzindo (exemplo)</option>
+                <option id="visual-preview-paused" value="paused" hidden>Pausado (exemplo)</option>
+                <option id="visual-preview-stopped" value="stopped" hidden>Parado (exemplo)</option>
+                <option id="visual-preview-empty" value="empty" hidden>Sem música (exemplo)</option>
+                <option id="visual-preview-liked" value="liked" hidden>Curtida (exemplo)</option>
+                <option id="visual-preview-unliked" value="unliked" hidden>Não curtida (exemplo)</option>
+                <option id="visual-preview-no-music" value="no_music" hidden>Sem música (exemplo)</option>
+                <option id="visual-preview-auth" value="unauthorized" hidden>Autenticação necessária (exemplo)</option>
+                <option id="visual-preview-added" value="added" hidden>Animação ao curtir (exemplo)</option>
+                <option id="visual-preview-loading" value="loading" hidden>Consultando biblioteca (exemplo)</option>
+                <option id="visual-preview-working" value="working" hidden>Alteração em andamento (exemplo)</option>
+                <option id="visual-preview-quota" value="quota_exceeded" hidden>Cota esgotada (exemplo)</option>
+                <option id="visual-preview-playlist-active" value="active" hidden>Playlist em reprodução (exemplo)</option>
+                <option id="visual-preview-playlist-inactive" value="inactive" hidden>Playlist inativa (exemplo)</option>
+                <option id="visual-preview-playlist-paused" value="paused" hidden>Playlist em pausa (exemplo)</option>
+                <option id="visual-preview-playlist-unknown" value="unknown" hidden>Estado desconhecido (exemplo)</option>
+                <option id="visual-preview-playlist-connection" value="connection" hidden>Falha de conexão (exemplo)</option>
+                <option id="visual-preview-playlist-album" value="album" hidden>Álbum (exemplo)</option>
+                <option id="visual-preview-playlist-track" value="track" hidden>Música individual (exemplo)</option>
+                <option id="visual-preview-playlist-context" value="context_unavailable" hidden>Conteúdo indisponível (exemplo)</option>
+                <option id="visual-preview-unavailable" value="unavailable">Spotify indisponível</option>
+                <option id="visual-preview-unsupported" value="unsupported">Ação não suportada</option>
+              </select>
+              <output id="visual-preview-status" role="status" aria-live="polite"></output>
+            </div>
+          </div>
+        </details>
+        <details id="visual-background-section" open>
+          <summary id="visual-background-title">Fundo</summary>
+          <div class="section-content">
+            <label class="setting-row" for="visual-mode">Estilo de fundo
+              <select id="visual-mode" disabled>
+                <option id="visual-mode-cover" value="cover" hidden>Capa dinâmica</option>
+                <option id="visual-mode-blur" value="blur" hidden>Capa desfocada</option>
+                <option value="solid">Cor sólida</option><option id="visual-mode-transparent" value="transparent">Transparente</option>
+                <option value="gradient">Gradiente</option>
+                <option id="visual-mode-image" value="image" hidden>Imagem personalizada</option>
+              </select>
+            </label>
+            <label class="setting-row" id="visual-wide-blur-row" hidden>Intensidade do desfoque (%)
+              <input id="visual-wide-blur" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <div class="setting-row" id="visual-background-row">
+              <label for="visual-background">Cor do fundo</label>
+              <div class="color-pair">
+                <input id="visual-background-picker" type="color" aria-label="Abrir seletor · Cor do fundo" disabled>
+                <input id="visual-background" type="text" maxlength="24" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+            </div>
+            <div class="setting-row" id="visual-gradient-row">
+              <label for="visual-gradient">Cor final do gradiente</label>
+              <div class="color-pair">
+                <input id="visual-gradient-picker" type="color" aria-label="Abrir seletor · Cor final do gradiente" disabled>
+                <input id="visual-gradient" type="text" maxlength="24" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+            </div>
+            <label class="setting-row advanced-option" id="visual-angle-row" for="visual-angle">Ângulo do gradiente (°)
+              <input id="visual-angle" type="number" min="0" max="359" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-radius-row" for="visual-radius">Raio dos cantos (px)
+              <input id="visual-radius" type="number" min="0" max="98" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-background-opacity-row" for="visual-background-opacity">Opacidade do fundo (%)
+              <input id="visual-background-opacity" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-darken-row" for="visual-darken">Escurecimento do fundo (%)
+              <input id="visual-darken" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <div class="setting-row" id="visual-wide-accent-row" hidden>
+              <label for="visual-wide-accent">Destaque</label>
+              <div class="color-pair">
+                <input id="visual-wide-accent-picker" type="color" aria-label="Abrir seletor · Destaque" disabled>
+                <input id="visual-wide-accent" type="text" maxlength="24" spellcheck="false" disabled>
+              </div>
+            </div>
+            <label class="setting-row" id="visual-wide-auto-accent-row" hidden>Extrair destaque da capa
+              <input id="visual-wide-auto-accent" type="checkbox" disabled>
+            </label>
+            <p id="visual-wide-art-note" class="hint" hidden>Capa em tela inteira, desfoque e destaque extraído exigem arte que permita tratamento. Com miniatura preservada, esses fundos usam a cor configurada.</p>
+            <button id="visual-reset-background" class="subtle" type="button" disabled>Restaurar fundo</button>
+          </div>
+        </details>
+        <details id="visual-cover-section" hidden>
+          <summary>Capa da música</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-wide-cover-position-row" hidden>Posição da capa
+              <select id="visual-wide-cover-position" disabled><option value="auto">Do layout</option><option value="left">Esquerda</option><option value="right">Direita</option></select>
+            </label>
+            <label class="setting-row" id="visual-wide-cover-size-row" hidden>Tamanho da capa (px)
+              <input id="visual-wide-cover-size" type="number" min="48" max="168" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-cover-radius-row" hidden>Raio da capa (px)
+              <input id="visual-wide-cover-radius" type="number" min="0" max="84" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-wide-crop-row" hidden>Recorte central
+              <input id="visual-wide-crop" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-cover-crop-row">Recorte central
+              <input id="visual-cover-crop" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-dim-paused-row">Escurecer capa quando pausado
+              <input id="visual-dim-paused" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-pause-darken-row">Intensidade ao pausar (%)
+              <input id="visual-pause-darken" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-like-cover-darken-row" hidden>Escurecimento da capa permissiva (%)
+              <input id="visual-like-cover-darken" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <p class="hint">O recorte central mantém a proporção da imagem. No Play/Pause, a prévia Atual mostra o escurecimento quando o Spotify está pausado.</p>
+            <button id="visual-reset-cover" class="subtle" type="button" disabled>Restaurar capa</button>
+          </div>
+        </details>
+        <details id="visual-symbol-section">
+          <summary>Símbolo</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-like-symbol-row" hidden>Estilo do símbolo
+              <select id="visual-like-symbol" disabled>
+                <option value="circle">Circular</option>
+                <option value="plain">Simples</option>
+                <option value="heart">Coração (exemplo offline)</option>
+              </select>
+            </label>
+            <label class="setting-row" id="visual-show-icon-row" hidden>Exibir símbolo de Play/Pause
+              <input id="visual-show-icon" type="checkbox" disabled>
+            </label>
+            <div class="setting-row" id="visual-symbol-row">
+              <label id="visual-symbol-label" for="visual-symbol">Cor do símbolo</label>
+              <div class="color-pair">
+                <input id="visual-symbol-picker" type="color" aria-label="Abrir seletor · Cor do símbolo" disabled>
+                <input id="visual-symbol" type="text" maxlength="24" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+            </div>
+            <label class="setting-row" id="visual-size-row" for="visual-size">Tamanho do símbolo (px)
+              <input id="visual-size" type="number" min="16" max="172" step="1" disabled>
+            </label>
+            <button id="visual-reset-symbol" class="subtle" type="button" disabled>Restaurar símbolo</button>
+          </div>
+        </details>
+        <details id="visual-images-section">
+          <summary>Imagens personalizadas</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-layer-row" for="visual-layer">Aplicar imagem em
+              <select id="visual-layer" disabled>
+                <option id="visual-background-layer" value="background">Fundo</option><option id="visual-layer-symbol" value="symbol">Símbolo</option>
+                <option id="visual-layer-unavailable" value="unavailable">Spotify indisponível</option>
+                <option id="visual-layer-unsupported" value="unsupported">Ação não suportada</option>
+                <option id="visual-layer-no-music" value="noMusic">Sem música</option>
+                <option id="visual-layer-state-off" value="stateOff">Imagem do estado inativo</option>
+                <option id="visual-layer-state-on" value="stateOn">Imagem do estado ativo</option>
+                <option id="visual-layer-state-one" value="stateOne">Imagem de Uma faixa</option>
+              </select>
+            </label>
+            <label class="setting-row" for="visual-file">Importar imagem
+              <input id="visual-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" disabled>
+            </label>
+            <p class="hint">PNG, JPG, WebP ou SVG estático de até 768 KiB.</p>
+            <div class="button-row">
+            <button id="visual-remove" class="subtle" type="button" disabled>Remover imagem</button>
+            </div>
+            <output id="visual-status" role="status" aria-live="polite"></output>
+            <label class="setting-row advanced-option" id="visual-crop-row" for="visual-crop">Enquadramento
+              <select id="visual-crop" disabled>
+                <option value="false">Ajustar à área</option><option value="true">Preencher e recortar</option>
+              </select>
+            </label>
+            <label class="setting-row advanced-option" id="visual-image-scale-row" for="visual-image-scale">Escala da imagem (%)
+              <input id="visual-image-scale" type="number" min="10" max="400" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-image-x-row" for="visual-image-x">Deslocamento horizontal (%)
+              <input id="visual-image-x" type="number" min="-100" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-image-y-row" for="visual-image-y">Deslocamento vertical (%)
+              <input id="visual-image-y" type="number" min="-100" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-image-opacity-row" for="visual-image-opacity">Opacidade da imagem (%)
+              <input id="visual-image-opacity" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <button id="visual-reset-layer" class="subtle advanced-option" type="button" disabled>Restaurar ajustes da camada</button>
+            <button id="visual-reset-images" class="subtle" type="button" disabled>Restaurar imagens</button>
+          </div>
+        </details>
+        <details id="visual-volume-display-section" open hidden>
+          <summary>Volume na tecla</summary>
+          <div class="section-content">
+            <label class="setting-row" for="visual-volume-mode" id="visual-volume-mode-row">Exibir volume atual
+              <select id="visual-volume-mode" disabled>
+                <option value="off">Oculto</option><option value="always">Sempre</option>
+                <option id="visual-volume-mode-pressed" value="pressed">Ao pressionar</option>
+              </select>
+            </label>
+            <label class="setting-row" id="visual-volume-display-ms-row" for="visual-volume-display-ms">Tempo de exibição (ms)
+              <input id="visual-volume-display-ms" type="number" min="250" max="5000" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-show-step-row">Exibir passo configurado
+              <input id="visual-show-step" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-show-bar-row">Exibir barra de volume
+              <input id="visual-show-bar" type="checkbox" disabled>
+            </label>
+            <div class="setting-row advanced-option" id="visual-bar-color-row">
+              <label for="visual-bar-color">Cor da barra</label>
+              <div class="color-pair">
+                <input id="visual-bar-color-picker" type="color" aria-label="Abrir seletor · Cor da barra" disabled>
+                <input id="visual-bar-color" type="text" maxlength="24" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+            </div>
+            <label class="setting-row advanced-option" id="visual-bar-width-row" for="visual-bar-width">Espessura da barra (px)
+              <input id="visual-bar-width" type="number" min="2" max="16" step="1" disabled>
+            </label>
+            <button id="visual-reset-volume-display" class="subtle" type="button" disabled>Restaurar exibição de volume</button>
+          </div>
+        </details>
+        <details id="visual-control-state-section" open hidden>
+          <summary>Estados da tecla</summary>
+          <div class="section-content">
+            <label class="setting-row" for="visual-control-state">Personalizar estado
+              <select id="visual-control-state" disabled>
+                <option id="visual-control-off" value="off">Inativo</option>
+                <option id="visual-control-on" value="on">Ativo</option>
+                <option id="visual-control-one" value="one" hidden>Uma faixa</option>
+              </select>
+            </label>
+            <label class="setting-row" id="visual-control-show-text-row">Exibir texto de estado
+              <input id="visual-control-show-text" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-control-text-row" for="visual-control-text">Texto deste estado
+              <input id="visual-control-text" type="text" maxlength="60" disabled>
+            </label>
+            <div class="setting-row" id="visual-control-color-row">
+              <label for="visual-control-color">Cor do símbolo neste estado</label>
+              <div class="color-pair">
+                <input id="visual-control-color-picker" type="color" aria-label="Abrir seletor · Cor do símbolo neste estado" disabled>
+                <input id="visual-control-color" type="text" maxlength="24" placeholder="Herdar ou digitar HEX/RGB" spellcheck="false" disabled>
+              </div>
+            </div>
+            <label class="setting-row advanced-option" id="visual-control-opacity-row" for="visual-control-opacity">Opacidade do estado (%)
+              <input id="visual-control-opacity" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <div class="setting-row" id="visual-like-text-color-row" hidden>
+              <label for="visual-like-text-color">Cor do texto neste estado</label>
+              <div class="color-pair">
+                <input id="visual-like-text-color-picker" type="color" aria-label="Abrir seletor · Texto neste estado" disabled>
+                <input id="visual-like-text-color" type="text" maxlength="24" placeholder="Herdar ou digitar HEX/RGB" disabled>
+              </div>
+            </div>
+            <label class="setting-row" id="visual-like-text-size-row" hidden>Tamanho do texto neste estado (px)
+              <input id="visual-like-text-size" type="number" min="8" max="40" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-like-glow-row" hidden>Brilho quando curtida
+              <input id="visual-like-glow" type="checkbox" disabled>
+            </label>
+            <button id="visual-control-image" class="subtle" type="button" disabled>Configurar imagem deste estado</button>
+            <button id="visual-reset-control-state" class="subtle" type="button" disabled>Restaurar este estado</button>
+          </div>
+        </details>
+        <details id="visual-indicator-section" hidden>
+          <summary>Indicador e brilho</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-indicator-row">Exibir indicador luminoso
+              <input id="visual-indicator" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-glow-row">Brilho quando ativo
+              <input id="visual-glow" type="checkbox" disabled>
+            </label>
+            <div class="setting-row" id="visual-indicator-color-row">
+              <label for="visual-indicator-color">Cor do indicador e brilho</label>
+              <div class="color-pair">
+                <input id="visual-indicator-color-picker" type="color" aria-label="Abrir seletor · Cor do indicador e brilho" disabled>
+                <input id="visual-indicator-color" type="text" maxlength="24" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+            </div>
+            <label class="setting-row advanced-option" id="visual-indicator-size-row" for="visual-indicator-size">Diâmetro do indicador (px)
+              <input id="visual-indicator-size" type="number" min="4" max="32" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-indicator-x-row" for="visual-indicator-x">Posição horizontal (%)
+              <input id="visual-indicator-x" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-indicator-y-row" for="visual-indicator-y">Posição vertical (%)
+              <input id="visual-indicator-y" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <button id="visual-reset-indicator" class="subtle" type="button" disabled>Restaurar indicador</button>
+          </div>
+        </details>
+        <details id="visual-feedback-section" hidden>
+          <summary>Animação e avisos</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-animate-row">Animar ao pressionar
+              <input id="visual-animate" type="checkbox" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-animation-ms-row" for="visual-animation-ms">Duração da animação (ms)
+              <input id="visual-animation-ms" type="number" min="100" max="1000" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-animation-intensity-row" for="visual-animation-intensity">Intensidade da animação (%)
+              <input id="visual-animation-intensity" type="number" min="10" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-feedback-ms-row" for="visual-feedback-ms">Duração dos avisos (ms, 0 desativa)
+              <input id="visual-feedback-ms" type="number" min="0" max="3000" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-like-animation-row" hidden>Animar quando a curtida for confirmada
+              <input id="visual-like-animation" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-like-animation-ms-row" hidden>Duração da animação de curtida (ms)
+              <input id="visual-like-animation-ms" type="number" min="100" max="1500" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-like-intensity-row" hidden>Intensidade da animação de curtida (%)
+              <input id="visual-like-intensity" type="number" min="10" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row" id="visual-like-error-row" hidden>Mostrar símbolo de erro de autorização ou conexão
+              <input id="visual-like-error" type="checkbox" disabled>
+            </label>
+            <button id="visual-reset-feedback" class="subtle" type="button" disabled>Restaurar animação e avisos</button>
+          </div>
+        </details>
+        <details id="visual-music-section" hidden>
+          <summary>Informações da música</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-show-title-row">Exibir título da música
+              <input id="visual-show-title" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-show-artist-row">Exibir nome do artista
+              <input id="visual-show-artist" type="checkbox" disabled>
+            </label>
+            <button id="visual-reset-music" class="subtle" type="button" disabled>Restaurar informações</button>
+          </div>
+        </details>
+        <details id="visual-progress-section" open hidden>
+          <summary>Progresso</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-show-progress-row">Exibir barra de progresso
+              <input id="visual-show-progress" type="checkbox" disabled>
+            </label>
+            <button id="visual-reset-progress" class="subtle" type="button" disabled>Restaurar progresso</button>
+          </div>
+        </details>
+        <details id="visual-text-section" open>
+          <summary>Texto</summary>
+          <div class="section-content">
+            <label class="setting-row" id="visual-text-visible-row" for="visual-text-visible">Exibir texto
+              <input id="visual-text-visible" type="checkbox" disabled>
+            </label>
+            <label class="setting-row" id="visual-text-row" for="visual-text">Texto personalizado
+              <input id="visual-text" type="text" maxlength="80" disabled>
+            </label>
+            <div class="setting-row" id="visual-text-color-row">
+              <label for="visual-text-color">Cor do texto</label>
+              <div class="color-pair">
+                <input id="visual-text-color-picker" type="color" aria-label="Abrir seletor · Cor do texto" disabled>
+                <input id="visual-text-color" type="text" maxlength="24" placeholder="#RRGGBB ou RGB" spellcheck="false" disabled>
+              </div>
+            </div>
+            <label class="setting-row advanced-option" id="visual-text-size-row" for="visual-text-size">Tamanho do texto (px)
+              <input id="visual-text-size" type="number" min="8" max="40" step="1" disabled>
+            </label>
+            <div class="setting-row" id="visual-font-row">
+              <label for="visual-font-family">Fonte do texto</label>
+              <div>
+                <select id="visual-font-family" disabled></select>
+                <input id="visual-font" type="text" aria-label="Nome da fonte instalada" maxlength="60" hidden disabled>
+              </div>
+            </div>
+            <label class="setting-row advanced-option" id="visual-text-align-row" for="visual-text-align">Alinhamento do texto
+              <select id="visual-text-align" disabled>
+                <option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option>
+              </select>
+            </label>
+            <label class="setting-row advanced-option" id="visual-text-x-row" for="visual-text-x">Posição horizontal do texto (%)
+              <input id="visual-text-x" type="number" min="-100" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-text-y-row" for="visual-text-y">Posição vertical do texto (%)
+              <input id="visual-text-y" type="number" min="-100" max="100" step="1" disabled>
+            </label>
+            <button id="visual-reset-text" class="subtle" type="button" disabled>Restaurar texto</button>
+          </div>
+        </details>
+        <details id="visual-geometry-section" class="advanced-option">
+          <summary>Geometria e alinhamento</summary>
+          <div class="section-content">
+            <label class="setting-row advanced-option" id="visual-symbol-align-row" for="visual-symbol-align">Alinhamento do símbolo
+              <select id="visual-symbol-align" disabled>
+                <option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option>
+              </select>
+            </label>
+            <label class="setting-row advanced-option" id="visual-symbol-x-row" for="visual-symbol-x">Posição horizontal do símbolo (%)
+              <input id="visual-symbol-x" type="number" min="-100" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-symbol-y-row" for="visual-symbol-y">Posição vertical do símbolo (%)
+              <input id="visual-symbol-y" type="number" min="-100" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-symbol-opacity-row" for="visual-symbol-opacity">Opacidade do símbolo (%)
+              <input id="visual-symbol-opacity" type="number" min="0" max="100" step="1" disabled>
+            </label>
+            <label class="setting-row advanced-option" id="visual-rotation-row" for="visual-rotation">Rotação do símbolo (°)
+              <input id="visual-rotation" type="number" min="-180" max="180" step="1" disabled>
+            </label>
+            <button id="visual-reset-geometry" class="subtle" type="button" disabled>Restaurar geometria</button>
+          </div>
+        </details>
+        <details id="visual-states-section" class="advanced-option">
+          <summary>Estados de indisponibilidade</summary>
+          <div class="section-content">
+            <p class="hint">As imagens de estado são configuradas em Imagens personalizadas. Use o seletor da prévia para conferir cada estado.</p>
+            <button id="visual-edit-states" class="subtle" type="button" disabled>Configurar imagens de estado</button>
+            <button id="visual-reset-states" class="subtle" type="button" disabled>Restaurar imagens de estado</button>
+          </div>
+        </details>
+        <div class="appearance-footer">
+          <button id="visual-reset-all" class="subtle" type="button" disabled>Restaurar aparência</button>
+          <button id="visual-reset-action" class="subtle advanced-option" type="button" disabled hidden>Restaurar comportamento e aparência</button>
+        </div>
+      </div>
+      <p id="visual-surface-note" class="hint" hidden></p>
+    </form>
+  </main>
+  <script src="visual_editor.js"></script>
+  <script src="personal_editor.js"></script>
+  <script src="playlist_editor.js"></script>
+  <script src="inspector.js"></script>
+</body>
+</html>

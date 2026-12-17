@@ -1,0 +1,44 @@
+[← Great Spotify](../README.md)　·　[English](INSTALL.md)
+
+# Instalar no Linux
+
+## Antes de começar
+
+Use o [Taurilanzi com suporte à Ulanzi](https://github.com/pedrinhofps/taurilanzi) e o cliente do Spotify na mesma sessão gráfica com D-Bus. O plugin usa Python 3.10 ou mais recente do sistema. Leia [acesso e privacidade](SPOTIFY.md) antes de instalar.
+
+No CachyOS e no Arch Linux, o comando abaixo consulta os pacotes locais. Se faltar algum, procure o nome indicado no gerenciador de pacotes da distribuição.
+
+```sh
+pacman -Q python python-gobject python-cairo glib2 cairo pango gtk3 gdk-pixbuf2 librsvg libsoup3 libjpeg-turbo dbus
+```
+
+GTK 3 fornece GDK. Pango inclui PangoCairo. JPEG usa `djpeg` e WebP requer um decodificador GdkPixbuf compatível. Para guardar a autorização, use `libsecret` com o Secret Service desbloqueado, como o KWallet com essa interface ativa. Node.js só é usado em testes.
+
+## 1 · Baixe e confira
+
+Em [Releases](https://github.com/pedrinhofps/great-spotify/releases/latest), abra **Assets**. Para a versão 1.0, salve **Great-Spotify-1.0.0.zip** e **Great-Spotify-1.0.0.zip.sha256** juntos. Os arquivos automáticos **Source code** são para desenvolvimento. Na pasta de downloads, execute
+
+```sh
+sha256sum -c Great-Spotify-1.0.0.zip.sha256
+unzip -tq Great-Spotify-1.0.0.zip
+```
+
+Prossiga apenas se o hash conferir e o ZIP estiver íntegro. O checksum é opcional para o importador.
+
+## 2 · Importe um único arquivo
+
+1. Abra **Taurilanzi** pelo menu de aplicativos do Linux. Selecione a D200 ou D200X.
+2. Na lateral, clique em **Instalar plugin**. No canto inferior esquerdo da loja, abra **Instalar manualmente → Instalar de um arquivo…**.
+3. Confira a origem antes de confirmar **Instalar**. O plugin executa código local. Escolha o ZIP sem extrair e clique em **Abrir**. Confira **Great Spotify 1.0.0** no gerenciador.
+
+## 3 · Configure sua primeira tecla
+
+Abra o Spotify. Na página do dispositivo, escolha uma tecla quadrada livre, por exemplo a segunda → **Escolher o tipo de tecla → Great Spotify → Reproduzir / pausar**. Abra **Configurar**, confira a prévia e aguarde o salvamento antes de clicar em **Concluir**. Para o painel horizontal, escolha **Mídia na Wide Key**. No encoder, configure cada sentido e a pressão separadamente.
+
+## Atualizar ou voltar
+
+Guarde o ZIP anterior e seu checksum. Exporte ajustes importantes em JSON e faça uma cópia do perfil antes da troca. O JSON do botão não cobre todo o perfil nem a autorização. Importe o novo ZIP pelo mesmo menu e confirme a substituição. Verifique a versão e abra uma atribuição existente.
+
+Para voltar, importe o ZIP anterior de versão diferente. Dados mais novos podem ser ignorados. Se o host recusar a troca, preserve a instalação e registre a mensagem. Se a versão já estiver correta e a ação parada, tente **Reiniciar** somente no item Great Spotify. Evite apagar o plugin ou editar o manifesto.
+
+Para conferir as bibliotecas a partir do código-fonte, execute `plugin/io.github.pedrinhofps.greatspotify.sdPlugin/run-plugin --diagnostico`. O diagnóstico não inicia a reprodução.

@@ -1,0 +1,23 @@
+name: Linux
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: archlinux:base
+    steps:
+      - name: Prepare disposable Arch Linux container
+        run: |
+          pacman -Syu --needed --noconfirm git nodejs dbus python python-gobject python-cairo gtk3 librsvg libsoup3 libjpeg-turbo libsecret at-spi2-core ttf-dejavu
+          useradd -m tester
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Run offline tests
+        run: runuser -u tester -- bash scripts/test.sh
