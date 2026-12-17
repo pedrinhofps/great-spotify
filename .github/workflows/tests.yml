@@ -14,7 +14,7 @@ jobs:
     steps:
       - name: Prepare disposable Arch Linux container
         run: |
-          pacman -Syu --needed --noconfirm git nodejs dbus python python-gobject python-cairo gtk3 librsvg libsoup3 libjpeg-turbo libsecret at-spi2-core ttf-dejavu
+          pacman -Syu --needed --noconfirm git nodejs dbus python python-gobject python-cairo gtk3 librsvg libsoup3 libjpeg-turbo libsecret at-spi2-core ttf-dejavu noto-fonts
           useradd -m tester
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
