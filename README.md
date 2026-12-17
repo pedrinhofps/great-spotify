@@ -3,7 +3,7 @@
 <p align="center"><img src="docs/assets/banner.png" width="100%" alt="Great Spotify para Taurilanzi no Linux, com painel de mídia e controles no D200 e D200X"></p>
 
 <p align="center">
-<a href="CHANGELOG.md"><img src="docs/assets/version.svg" alt="Plugin 1.0.0"></a>
+<a href="CHANGELOG.md"><img src="docs/assets/version.svg" alt="Plugin 1.0.1"></a>
 <img src="docs/assets/platform.svg" alt="Linux · D200 / D200X">
 <img src="docs/assets/runtime.svg" alt="Python 3.10+">
 <a href="LICENSE"><img src="docs/assets/license.svg" alt="MIT"></a>
@@ -11,7 +11,7 @@
 
 <p align="center"><strong>Controle o Spotify sem sair do que está fazendo.</strong><br>Onze ações para o Taurilanzi. Veja a faixa na Wide Key, ajuste o volume pelo encoder e deixe uma playlist a uma tecla de distância.</p>
 
-<p align="center"><strong><a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.0/Great-Spotify-1.0.0.zip">↓ Baixar Great Spotify 1.0 para Linux</a></strong>　·　<a href="https://github.com/pedrinhofps/great-spotify/releases/latest">Última versão e SHA-256</a></p>
+<p align="center"><strong><a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1.zip">↓ Baixar Great Spotify 1.0.1 para Linux</a></strong>　·　<a href="https://github.com/pedrinhofps/great-spotify/releases/latest">Última versão e SHA-256</a></p>
 
 [Instalação](docs/INSTALACAO.md) · [Funcionalidades](#funcionalidades) · [Galeria](#galeria) · [Wide Key](#wide-key) · [Configuração](#configuração) · [Spotify Web API](docs/SPOTIFY.md) · [FAQ](#faq) · [Reportar problema](https://github.com/pedrinhofps/great-spotify/issues/new)
 
@@ -20,6 +20,26 @@
 **Comece sem conectar uma conta ao plugin.** Abra o Spotify no computador e adicione Reproduzir / pausar. Oito ações controlam o cliente local via MPRIS, a interface de mídia do Linux. A Wide Key também pode acompanhar outros players.
 
 **Conecte a Web API se precisar de Curtir música ou Playlists.** Confira os [requisitos de acesso e privacidade](docs/SPOTIFY.md) antes de instalar. O áudio continua no player.
+
+### Ícones das ações
+
+Cada ação tem um símbolo próprio no catálogo do Taurilanzi. Os ícones ajudam a identificar a ação antes de atribuí-la a uma tecla ou ao encoder. A aparência dos LCDs continua personalizável.
+
+<p align="center">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/playpause.svg" width="48" alt="Reproduzir / pausar" title="Reproduzir / pausar">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/next.svg" width="48" alt="Próxima faixa" title="Próxima faixa">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/previous.svg" width="48" alt="Faixa anterior" title="Faixa anterior">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/volumeup.svg" width="48" alt="Aumentar volume" title="Aumentar volume">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/volumedown.svg" width="48" alt="Diminuir volume" title="Diminuir volume">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/mute.svg" width="48" alt="Silenciar" title="Silenciar">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/shuffle.svg" width="48" alt="Aleatório" title="Aleatório">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/repeat.svg" width="48" alt="Repetição" title="Repetição">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/like.svg" width="48" alt="Curtir música" title="Curtir música">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/playlist.svg" width="48" alt="Playlists" title="Playlists">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/widekey.svg" width="48" alt="Mídia na Wide Key" title="Mídia na Wide Key">
+</p>
+
+[As 11 ações no gerenciador](docs/assets/catalog-manager.png) · [Escolher o tipo de tecla](docs/assets/catalog-chooser.png) · [Fim da lista com a Wide Key](docs/assets/catalog-list.png)
 
 ## Galeria
 

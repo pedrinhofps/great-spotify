@@ -6,7 +6,7 @@
   "Icon": "icon",
   "Author": "Great Spotify",
   "Description": "Controles locais do Spotify e mídia MPRIS na Wide Key.",
-  "Version": "1.0.0",
+  "Version": "1.0.1",
   "SDKVersion": 2,
   "CodePath": "run-plugin",
   "CodePathLin": "run-plugin",
@@ -20,7 +20,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.playpause",
       "Name": "Reproduzir / pausar",
       "Tooltip": "Alterna reprodução e pausa no Spotify.",
-      "Icon": "icon",
+      "Icon": "catalog/playpause",
       "Controllers": [
         "Keypad"
       ],
@@ -37,7 +37,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.next",
       "Name": "Próxima faixa",
       "Tooltip": "Solicita a próxima faixa no Spotify.",
-      "Icon": "icon",
+      "Icon": "catalog/next",
       "Controllers": [
         "Keypad"
       ],
@@ -54,7 +54,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.previous",
       "Name": "Faixa anterior",
       "Tooltip": "Volta à faixa anterior ou reinicia a faixa atual conforme a configuração.",
-      "Icon": "icon",
+      "Icon": "catalog/previous",
       "Controllers": [
         "Keypad"
       ],
@@ -71,7 +71,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.volumeup",
       "Name": "Aumentar volume",
       "Tooltip": "Aumenta o volume do Spotify pelo passo configurado.",
-      "Icon": "icon",
+      "Icon": "catalog/volumeup",
       "Controllers": [
         "Keypad"
       ],
@@ -88,7 +88,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.volumedown",
       "Name": "Diminuir volume",
       "Tooltip": "Diminui o volume do Spotify pelo passo configurado.",
-      "Icon": "icon",
+      "Icon": "catalog/volumedown",
       "Controllers": [
         "Keypad"
       ],
@@ -105,7 +105,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.mute",
       "Name": "Silenciar",
       "Tooltip": "Alterna entre volume zero e restauração do som.",
-      "Icon": "icon",
+      "Icon": "catalog/mute",
       "Controllers": [
         "Keypad"
       ],
@@ -122,7 +122,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.shuffle",
       "Name": "Aleatório",
       "Tooltip": "Alterna a reprodução aleatória no Spotify.",
-      "Icon": "icon",
+      "Icon": "catalog/shuffle",
       "Controllers": [
         "Keypad"
       ],
@@ -139,7 +139,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.repeat",
       "Name": "Repetição",
       "Tooltip": "Controla a repetição no Spotify conforme o modo e a ordem configurados.",
-      "Icon": "icon",
+      "Icon": "catalog/repeat",
       "Controllers": [
         "Keypad"
       ],
@@ -156,7 +156,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.like",
       "Name": "Curtir música",
       "Tooltip": "Alterna a faixa atual na biblioteca da conta Spotify confirmada.",
-      "Icon": "icon",
+      "Icon": "catalog/like",
       "Controllers": [
         "Keypad"
       ],
@@ -173,7 +173,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.playlist",
       "Name": "Playlists",
       "Tooltip": "Reproduza playlists, álbuns e faixas em um dispositivo Spotify confirmado.",
-      "Icon": "icon",
+      "Icon": "catalog/playlist",
       "Controllers": [
         "Keypad"
       ],
@@ -190,7 +190,7 @@
       "UUID": "io.github.pedrinhofps.greatspotify.widekey",
       "Name": "Mídia na Wide Key",
       "Tooltip": "Exibe a mídia do player MPRIS selecionado.",
-      "Icon": "icon",
+      "Icon": "catalog/widekey",
       "Controllers": [
         "Keypad"
       ],

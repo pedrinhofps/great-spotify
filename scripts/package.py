@@ -62,6 +62,9 @@ PACKAGE_FILES = (
     "play", "pause", "next", "previous", "volumeup", "volumedown",
     "mute", "shuffle", "shuffle-off", "repeat", "like", "playlist", "sound", "repeat-off", "repeat-one",
     "like-add", "like-saved", "like-plus", "like-check", "like-outline", "like-error",
+)) + tuple(f"catalog/{name}.svg" for name in (
+    "playpause", "next", "previous", "volumeup", "volumedown", "mute",
+    "shuffle", "repeat", "like", "playlist", "widekey",
 ))
 
 

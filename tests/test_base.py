@@ -75,13 +75,27 @@ class ProtocolTests(unittest.TestCase):
             with self.subTest(data=data[:100]):
                 self.assertIsNone(decode(data))
 
+    def test_catalog_icons_are_separate_from_key_images(self):
+        manifest = load_manifest()
+        self.assertEqual(manifest["Icon"], "icon")
+        self.assertEqual(manifest["CategoryIcon"], "icon")
+        icons = set()
+        for action in manifest["Actions"]:
+            name = action["UUID"].removeprefix(NAMESPACE + ".")
+            self.assertEqual(action["Icon"], f"catalog/{name}")
+            self.assertEqual([state["Image"] for state in action["States"]], ["icon"])
+            asset = action["Icon"] + ".svg"
+            self.assertIn(asset, PACKAGE_FILES)
+            icons.add((PLUGIN_DIRECTORY / asset).read_bytes())
+        self.assertEqual(len(icons), 11)
+
     def test_manifest_and_license(self):
         manifest = load_manifest()
         self.assertEqual(manifest["UUID"], NAMESPACE)
         self.assertEqual(manifest["CodePathLin"], "run-plugin")
         self.assertEqual(manifest["OS"], [{"Platform": "linux"}])
         self.assertEqual(manifest["SDKVersion"], 2)
-        self.assertEqual(manifest["Version"], "1.0.0")
+        self.assertEqual(manifest["Version"], "1.0.1")
         self.assertEqual(len(manifest["Actions"]), 11)
         self.assertEqual(len({action["UUID"] for action in manifest["Actions"]}), 11)
         for action in manifest["Actions"]:
@@ -220,7 +234,7 @@ class FakeHostTests(unittest.TestCase):
         self.receive("sendToPlugin", "tecla", NEXT, command="diagnostico")
         self.assertEqual(self.sent[-1], {
             "event": "sendToPropertyInspector", "context": "tecla",
-            "payload": {"diagnostico": {"versao": "1.0.0", "configuracao": "carregada"}},
+            "payload": {"diagnostico": {"versao": "1.0.1", "configuracao": "carregada"}},
         })
         self.receive("didReceiveSettings", "tecla", settings={"schemaVersion": 999})
         self.receive("sendToPlugin", "tecla", NEXT, command="diagnostico")
@@ -347,7 +361,7 @@ class EnvironmentTests(unittest.TestCase):
             root = Path(directory)
             one, checksum = build(root / "one")
             two, _ = build(root / "two")
-            self.assertEqual(one.name, "Great-Spotify-1.0.0.zip")
+            self.assertEqual(one.name, "Great-Spotify-1.0.1.zip")
             self.assertEqual(one.read_bytes(), two.read_bytes())
             self.assertTrue(checksum.read_text().endswith(f"  {one.name}\n"))
             with ZipFile(one) as package:

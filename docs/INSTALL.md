@@ -16,11 +16,11 @@ GTK 3 provides GDK. Pango includes PangoCairo. JPEG uses `djpeg` and WebP requir
 
 ## 1 · Download and verify
 
-Open **Assets** on the [release page](https://github.com/pedrinhofps/great-spotify/releases/latest). For version 1.0, save **Great-Spotify-1.0.0.zip** and **Great-Spotify-1.0.0.zip.sha256** together. The automatic **Source code** archives are for development. In your download folder, run
+Open **Assets** on the [release page](https://github.com/pedrinhofps/great-spotify/releases/latest). For version 1.0.1, save **Great-Spotify-1.0.1.zip** and **Great-Spotify-1.0.1.zip.sha256** together. The automatic **Source code** archives are for development. In your download folder, run
 
 ```sh
-sha256sum -c Great-Spotify-1.0.0.zip.sha256
-unzip -tq Great-Spotify-1.0.0.zip
+sha256sum -c Great-Spotify-1.0.1.zip.sha256
+unzip -tq Great-Spotify-1.0.1.zip
 ```
 
 Continue only if the checksum matches and the archive passes the integrity check. The importer only needs the ZIP.
@@ -29,7 +29,7 @@ Continue only if the checksum matches and the archive passes the integrity check
 
 1. Launch **Taurilanzi** from your Linux application menu. Select the D200 or D200X.
 2. Select **Install plugin** in the sidebar. At the bottom left of the store, choose **Install manually → Install from file…**.
-3. Check the source before confirming **Install**. Plugins run local code. Select the ZIP without extracting it and choose **Open**. Check for **Great Spotify 1.0.0** in the plugin manager.
+3. Check the source before confirming **Install**. Plugins run local code. Select the ZIP without extracting it and choose **Open**. Check for **Great Spotify 1.0.1** in the plugin manager.
 
 ## 3 · Set up your first key
 
@@ -37,7 +37,7 @@ Open Spotify. On the device page select an empty square key such as the second o
 
 ## Update or roll back
 
-Keep the previous ZIP and checksum. Export important settings as JSON and back up your profile first. A key export does not include the whole profile or authorization. Import the new ZIP through the same menu and confirm replacement. Check the version and reopen an existing assignment.
+Keep the previous ZIP and checksum. Export important settings as JSON and back up your profile first. A key export does not include the whole profile or authorization. Import the new ZIP through the same menu and confirm replacement. Wait for the plugin manager to show the new version before opening the catalog. The previous icons may still appear during import. Check an existing assignment.
 
 To roll back, import your previous ZIP with a different version. Older releases may ignore newer settings. If the host rejects the change, keep the installation and record the message. If the version is correct but the action is idle, try **Restart** on Great Spotify alone. Avoid deleting the plugin or editing its manifest.
 

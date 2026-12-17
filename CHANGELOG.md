@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.1 · Action Icons
+
+### Português brasileiro
+
+Cada uma das 11 ações agora tem um ícone lilás próprio no gerenciador de plugins e em **Escolher o tipo de tecla**. Fica mais fácil distinguir, por exemplo, aumentar e diminuir o volume antes de atribuir uma tecla.
+
+O ícone do Great Spotify, a aparência dos LCDs, as capas e as configurações foram preservados. Para atualizar a 1.0.0, importe **Great-Spotify-1.0.1.zip** diretamente no Taurilanzi, sem extrair ou desinstalar a versão anterior.
+
+### English
+
+Each of the 11 actions now has its own lilac icon in the plugin manager and key type picker. You can tell volume up from volume down at a glance before assigning a key.
+
+The Great Spotify icon, LCD visuals, cover art and settings are unchanged. To upgrade from 1.0.0, import **Great-Spotify-1.0.1.zip** directly into Taurilanzi without extracting it or uninstalling the previous version.
+
 ## 1.0.0 · Great Spotify 1.0
 
 ### Português brasileiro
