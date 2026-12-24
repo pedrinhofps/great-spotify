@@ -36,6 +36,7 @@ class Player:
     reading: asyncio.Task | None = None
     thumbnail: object = None
     cover: asyncio.Task | None = None
+    suspect: bool = False
     retry: asyncio.Handle | None = None
     changed: asyncio.Event = field(default_factory=asyncio.Event)
 
@@ -278,7 +279,11 @@ class WindowsMedia:
         player.reading = None
         state = player.snapshot
         changed = track.identity != state.track.identity
-        if changed or bool(thumbnail) != bool(player.thumbnail):
+        # Uma nova miniatura pode chegar sem mudança nos textos. Comparar
+        # enquanto a referência anterior ainda está viva (inclusive IUnknown).
+        renewed = not self._same_thumbnail(player.thumbnail, thumbnail)
+        if changed or renewed:
+            player.suspect = bool(changed and player.track_generation and thumbnail and not renewed)
             if player.cover:
                 player.cover.cancel()
             player.cover = None
@@ -292,17 +297,52 @@ class WindowsMedia:
             if changed:
                 player.track_generation += 1
             player.art_generation += 1
-            url = f"gsmtc://{player.owner}/{player.art_generation}" if thumbnail else ""
+            # A chave permite uma releitura sob demanda mesmo sem Thumbnail inicial.
+            url = (f"gsmtc://{player.owner}/{player.art_generation}"
+                   if thumbnail or track.title or track.artist or track.album else "")
             self._update(player, replace(state, track=replace(track, art_url=url,
                          duration_us=player.timeline.duration if player.timeline else None)))
         player.changed.set()
 
-    async def read_cover(self, url):
-        player = next((p for p in self._registry.values()
-                       if url and p.snapshot.track.art_url == url), None)
-        if player is None:
+    def _same_thumbnail(self, old, new):
+        if old is new:
+            return True
+        if not old or not new:
+            return False
+        return self.native.identity(old) == self.native.identity(new)
+
+    def _source(self, url):
+        return next((p for p in self._registry.values()
+                     if url and p.snapshot.track.art_url == url), None)
+
+    def release_cover(self, url):
+        player = self._source(url)
+        if player and player.cover:
+            player.cover.cancel()
+            player.cover = None
+
+    def current_cover(self, url):
+        player = self._source(url)
+        return player is not None and player.reading is None
+
+    async def read_cover(self, url, *, refresh=False):
+        player = self._source(url)
+        if player is None or player.reading:
             return None
         revision = player.revision
+        if refresh and (not player.cover or player.cover.done()):
+            # Não aplicar propriedades atrasadas ao estado de reprodução.
+            try:
+                props = await asyncio.wait_for(self.native.metadata(player.session), READ_TIMEOUT)
+                track, thumbnail = metadata(props)
+                if (player.revision != revision or track.identity != player.snapshot.track.identity
+                        or not thumbnail or player.suspect and self._same_thumbnail(player.thumbnail, thumbnail)):
+                    return None
+                player.thumbnail, player.suspect, player.cover = thumbnail, False, None
+            except (OSError, asyncio.TimeoutError):
+                return None
+        if player.suspect or not player.thumbnail:
+            return None
         if player.cover is None:
             player.cover = self._spawn(self._cover(player.thumbnail))
         try:
@@ -317,7 +357,8 @@ class WindowsMedia:
 
     async def _cover(self, thumbnail):
         try:
-            return await asyncio.wait_for(self.native.cover(thumbnail, MAX_COVER), READ_TIMEOUT)
+            data = await asyncio.wait_for(self.native.cover(thumbnail, MAX_COVER), READ_TIMEOUT)
+            return data if data and len(data) <= MAX_COVER else None
         except (OSError, asyncio.TimeoutError):
             return None
 
@@ -337,6 +378,7 @@ class WindowsMedia:
     def _publish(self):
         for receive in tuple(self._subscribers):
             receive(self.state)
+        self._notify_players()
 
     def _notify_players(self):
         for receive in tuple(self._observers):

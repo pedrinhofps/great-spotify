@@ -264,6 +264,23 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
         await settle()
         self.assertIsNone(await read(url))
 
+    async def test_thumbnail_only_and_missing_stream(self):
+        old = self.media.state.track.art_url
+        self.session.props.Thumbnail = b"segunda"
+        self.session.emit("MediaProperties")
+        await settle()
+        new = self.media.state.track.art_url
+        self.assertNotEqual(old, new)
+        self.assertIsNone(await self.media.read_cover(old))
+        self.assertEqual(await self.media.read_cover(new), b"segunda")
+        self.session.props.Title = "Novo vídeo"
+        self.session.emit("MediaProperties")
+        await settle()
+        current = self.media.state.track.art_url
+        self.assertIsNone(await self.media.read_cover(current))
+        self.session.props.Thumbnail = b"nova"
+        self.assertEqual(await self.media.read_cover(current, refresh=True), b"nova")
+
     async def test_late_cover(self):
         self.native.block_cover = asyncio.Event()
         task = asyncio.create_task(self.media.read_cover(self.media.state.track.art_url))
