@@ -91,7 +91,9 @@ class OwnMixer(CoreAudio):
     def write(self, expected, field, value):
         require(expected.target.pid == os.getpid() and expected.target.instance == self.instance,
                 "Destino fora da fixture")
-        return super().write(expected, field, value)
+        sent = super().write(expected, field, value)
+        self.last_effect = time.perf_counter()
+        return sent
 
 
 def resources():
@@ -127,6 +129,7 @@ async def exercise(volume, queue, report, owned):
 
     async def batch(kind, count=1, **kwargs):
         start = time.perf_counter()
+        mixer.started = start
         results = await asyncio.gather(*(command(kind, **kwargs) for _ in range(count)))
         require(all(r is CommandResult.CONFIRMED for r in results), f"{kind} {count} {results[0].name} {volume.level}")
         return (time.perf_counter() - start) * 1000
@@ -170,14 +173,21 @@ async def exercise(volume, queue, report, owned):
         report["during"] = resources()
         before = mixer.writes
         bursts = []
+        report["batches"] = []
         for n in (1, 3, 10, 50, 100):
             first.call(3, (F, P), 0, external)
             await wait_for(lambda: volume.level == 0)
-            for _ in range(3):
-                bursts.append(await batch("volumeup", n))
-                verify(n / 100)
-                bursts.append(await batch("volumedown", n))
-                verify(0)
+            for _ in range(10):
+                for kind, expected in (("volumeup", n), ("volumedown", 0)):
+                    initial = round(volume.level * 100)
+                    writes = mixer.writes
+                    elapsed = await batch(kind, n)
+                    bursts.append(elapsed)
+                    verify(expected / 100)
+                    report["batches"].append([n, n, mixer.writes - writes, 0, initial, expected,
+                                              round(volume.level * 100),
+                                              round((mixer.last_effect - mixer.started)*1000, 3),
+                                              round(elapsed, 3)])
         report["burst_ms"] = percentiles(bursts)
         report["last_100_ms"] = round(bursts[-1], 3)
         report["burst_writes"] = mixer.writes - before
@@ -226,6 +236,11 @@ async def run():
             await asyncio.sleep(.5)
             require(media._manager is not None, "GSMTC indisponível")
             report["ready"] = resources()
+            cpu = time.process_time()
+            start = time.monotonic()
+            await asyncio.sleep(4)
+            report["idle_cpu"] = round(100*(time.process_time()-cpu)/(time.monotonic()-start), 3)
+            report["stable"] = resources()
             await exercise(volume, queue, report, owned)
         finally:
             queue.close()

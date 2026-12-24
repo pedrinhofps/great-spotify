@@ -41,7 +41,7 @@ class Request:
 
 
 class SpotifyApi:
-    """Retorna resultados no laço GLib. O cache é optativo, curto e somente em memória."""
+    """Usa GLib por padrão ou o agendador da sessão. O cache é optativo, curto e somente em memória."""
 
     def __init__(self, session, http: Http, clock=time.monotonic, *, scheduler=GLib):
         self.scheduler = scheduler
@@ -125,7 +125,7 @@ class SpotifyApi:
 
         def cancelled():
             # Gio chama handlers de cancelamento de modo síncrono. Desligue-os depois do retorno.
-            self.scheduler.idle_add(self._cancel_listener, request, subscriber)
+            self.scheduler.idle_add(lambda: self._cancel_listener(request, subscriber))
 
         handler = cancel.connect(cancelled)
         request.listeners[subscriber] = cancel, handler, deliver
