@@ -23,8 +23,8 @@ class Contract(unittest.TestCase):
                          {"event": "registerPlugin", "uuid": "fake"})
         self.assertIsNone(host_options(["127.0.0.1", "3906", "en"]))
 
-    def test_dial_gap_101(self):
-        # Documenta o limite da base. Trocar a expectativa ao implementar a 8G.
+    def test_dial_incomplete(self):
+        # Evento incompleto sem identificação de encoder continua inválido.
         manifest = json.loads((PLUGIN / "manifest.json").read_bytes())
         self.assertEqual(len(manifest["Actions"]), 11)
         self.assertTrue(all(action["Controllers"] == ["Keypad"] for action in manifest["Actions"]))

@@ -21,14 +21,17 @@ class Core(unittest.TestCase):
         bundle = Path(services.__file__).resolve().parents[1]
         subprocess.run([sys.executable, "-IS", "-c", """
 import sys
+import asyncio
+before = set(sys.modules)
 sys.path.insert(0, sys.argv[1])
 from great_spotify import (settings, personalization, playlist_memory, wide, controls,
                            services, storage, scheduling, spotify_catalog, lcd, protocol)
-assert not {'gi', 'cairo', 'fcntl', 'dbus', 'winrt'} & sys.modules.keys()
+assert not {'gi', 'cairo', 'fcntl', 'dbus', 'winrt'} & (sys.modules.keys() - before)
 """, str(bundle)], check=True)
 
     def test_providers(self):
         self.assertEqual(services.platform("linux").require("media"), "mpris")
+        self.assertEqual(services.platform("win32").require("socket"), "websockets")
         for name in ("media", "volume", "vault", "http"):
             with self.assertRaises(services.Unavailable):
                 services.platform("win32").require(name)

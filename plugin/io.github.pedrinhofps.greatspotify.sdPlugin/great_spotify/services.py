@@ -62,7 +62,7 @@ def platform(name: str = sys.platform) -> Platform:
     if name == "linux":
         return Platform(name, "mpris", "mpris", "secret-service", "soup", "soup")
     if name == "win32":
-        return Platform(name)
+        return Platform(name, socket="websockets")
     raise Unavailable("Sistema operacional sem suporte.")
 
 

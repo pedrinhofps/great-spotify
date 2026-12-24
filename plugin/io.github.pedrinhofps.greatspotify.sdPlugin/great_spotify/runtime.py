@@ -30,7 +30,8 @@ from .personalization import PersonalizationError, asset_refs, compose_theme, me
 from .playlist_options import PlaylistOptions
 from .playlist_visual import (LCD_LABELS as PLAYLIST_LCD_LABELS, PLAYLIST_DEFAULT,
                               example as playlist_example, snapshot as playlist_snapshot)
-from .protocol import DEVICE_EVENTS, context_message, decode, image_message, png_uri, register_message, valid_id
+from . import encoders, protocol
+from .protocol import valid_id
 from .render import MusicState, NowPlayingFrame, Surface, VisualEngine, VisualState, wide_scroll_distance
 from .settings import ACTION_PREFIX, MAX_REVISION, Settings, VolumeOptions, read_settings
 from .spotify_library import LABELS as LIBRARY_LABELS, READ, TOGGLE, target_for
@@ -111,6 +112,7 @@ class ActionContext:
     action: str
     settings: Settings | None
     pressed: bool = False
+    encoder: encoders.Encoder | None = None
     last_result: CommandResult | None = None
     placement: SquarePlacement | WidePlacement | None = None
     last_frame: bytes | None = None
@@ -123,7 +125,7 @@ class ActionContext:
 
 
 class HostSession:
-    """Usa a mesma máquina de estados com Soup e com o host em memória."""
+    """Usa a mesma máquina de estados com Soup, asyncio e host em memória."""
 
     def __init__(
         self,
@@ -141,10 +143,15 @@ class HostSession:
         library=None,
         playlists=None,
         scheduler: Scheduler | None = None,
+        codec=protocol,
+        on_dial: Callable[[encoders.Gesture], None] | None = None,
     ) -> None:
         self.scheduler = scheduler if scheduler is not None else GLib
         self.actions = {action["UUID"] for action in manifest["Actions"]}
         self.version = manifest["Version"]
+        self.codec = codec
+        self.on_dial = on_dial
+        self.encoder_actions = {a["UUID"] for a in manifest["Actions"] if "Encoder" in a.get("Controllers", ())}
         self.send = send
         self.on_press = on_press
         self.media = media
@@ -199,7 +206,7 @@ class HostSession:
     def open(self, uuid: str) -> bool:
         if self.connected or not valid_id(uuid):
             return False
-        self.connected = self.send(register_message(uuid))
+        self.connected = self.send(self.codec.register_message(uuid))
         if self.connected and self.controls is not None:
             self.controls.open()
         if self.connected and (self.visual is not None or self.library is not None) and self.media is not None:
@@ -258,11 +265,15 @@ class HostSession:
     def receive(self, data: bytes) -> None:
         if not self.connected:
             return
-        packet = decode(data)
+        packet = self.codec.decode(data)
         if packet is None:
             return
 
-        if packet.event in DEVICE_EVENTS:
+        if packet.event in self.codec.DEVICE_EVENTS:
+            if packet.event == "deviceDidDisconnect":
+                for key, binding in tuple(self.contexts.items()):
+                    if binding.encoder and binding.encoder.device == packet.device:
+                        self.contexts.pop(key)
             self._update_device(packet)
             return
 
@@ -300,11 +311,20 @@ class HostSession:
             return
         if packet.event == "willAppear":
             if context is None and packet.action in self.actions:
+                encoder = None
+                if packet.payload.get("controller") == "Encoder":
+                    column = encoders.position(packet.payload)
+                    if (column is None or not packet.device or packet.action not in self.encoder_actions
+                            or packet.action == WIDE or packet.payload.get("isInMultiAction") is True):
+                        return
+                    encoder = encoders.Encoder(packet.device, column)
                 binding = ActionContext(
                     packet.action, read_settings(packet.payload.get("settings", {}), packet.action),
-                    placement=self._placement(packet),
+                    placement=None if encoder else self._placement(packet), encoder=encoder,
                 )
                 self.contexts[packet.context] = binding
+                if encoder:
+                    return
                 self._resolve_theme(binding, packet.payload.get("settings", {}))
                 if binding.action in ART_ACTIONS:
                     self._sync_playback()
@@ -314,14 +334,31 @@ class HostSession:
         if context is None or packet.action not in (None, context.action):
             return
 
+        if packet.event in encoders.EVENTS:
+            if context.encoder and packet.action == context.action and self.on_dial:
+                gesture = context.encoder.accept(packet)
+                if gesture:
+                    self.on_dial(gesture)
+            return
+        if (packet.event in ("keyDown", "keyUp")
+                and (context.encoder or packet.payload.get("controller") == "Encoder")):
+            return
+        if context.encoder and packet.device not in (None, context.encoder.device):
+            return
         if packet.event == "willDisappear":
             self.contexts.pop(packet.context)
+            if context.encoder:
+                return
             if context.action == PLAYLIST and self.playlists is not None:
                 self.playlists.forget(packet.context)
             if context.action in ART_ACTIONS:
                 self._sync_playback()
             if context.effect is not None:
                 self._schedule_effects()
+        elif packet.event == "didReceiveSettings" and context.encoder:
+            updated = read_settings(packet.payload["settings"], context.action)
+            if updated and (not context.settings or updated.revision >= context.settings.revision):
+                context.settings = updated
         elif packet.event == "didReceiveSettings":
             self._apply_settings(packet.context, context, packet.payload["settings"])
         elif packet.event == "keyDown" and not context.pressed:
@@ -468,7 +505,7 @@ class HostSession:
             connection = status
             if self.library is not None:
                 connection = {**status, **self.library.status()}
-            if not self._emit(context_message("sendToPropertyInspector", context_id, {"spotifyConnection": connection})):
+            if not self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"spotifyConnection": connection})):
                 break
             if self.playlists is not None and self.visual_inspectors.get(context_id) == PLAYLIST:
                 self._send_playlist_destination(context_id)
@@ -495,7 +532,7 @@ class HostSession:
         name = MODE_PROPERTIES.get(context.action.removeprefix(ACTION_PREFIX))
         if name is not None and self.media is not None:
             diagnostic["estado"] = self._playback_mode_status(name)
-        self._emit(context_message("sendToPropertyInspector", context_id, {"diagnostico": diagnostic}))
+        self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"diagnostico": diagnostic}))
 
     def _cancel_playlist_query(self, context_id, channel=None):
         for key in tuple(self.playlist_queries):
@@ -506,7 +543,7 @@ class HostSession:
         status = self.playlists.destination(context_id)
         if status != self.playlist_destinations.get(context_id):
             self.playlist_destinations[context_id] = status
-            self._emit(context_message("sendToPropertyInspector", context_id, {"playlistDestination": status}))
+            self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"playlistDestination": status}))
 
     def _playlist_command(self, context_id, payload):
         operation, request = payload.get("operation"), payload.get("request")
@@ -547,7 +584,7 @@ class HostSession:
                                          PLAYLIST_LABELS[error_state(result.error)])
             else:
                 response.update(result.data)
-            self._emit(context_message("sendToPropertyInspector", context_id, {"playlistResponse": response}))
+            self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"playlistResponse": response}))
 
         uri = content_uri(payload.get("uri"))
         if operation == "mine":
@@ -644,7 +681,7 @@ class HostSession:
             if projected != previous:
                 self.playlist_previews[context] = options, style, visuals, projected
                 content = self.playlists.content(options.uri)
-                self._emit(context_message("sendToPropertyInspector", context, {"visualStateChanged": True,
+                self._emit(self.codec.context_message("sendToPropertyInspector", context, {"visualStateChanged": True,
                            "playlistContent": content.public() if content else None}))
         for context in tuple(self.spotify_inspectors):
             if self.visual_inspectors.get(context) == PLAYLIST:
@@ -665,7 +702,7 @@ class HostSession:
                 return
             label = PLAYLIST_LABELS[result] + (" " + ", ".join(details) + "." if details else "")
             binding.playlist_result = label
-            self._emit(context_message("sendToPropertyInspector", context_id, {"playlistExecution": label}))
+            self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"playlistExecution": label}))
             if self._can_show_effect(context_id, binding):
                 style = self._control_style(binding)
                 if result != "started" and style.feedback_ms:
@@ -831,7 +868,7 @@ class HostSession:
         if binding.last_frame == frame:
             return True
         binding.last_frame = frame
-        return self._emit(image_message(context_id, frame))
+        return self._emit(self.codec.image_message(context_id, frame))
 
     def _visual_state(self, action: str) -> VisualState:
         if action == PLAYLIST:
@@ -924,7 +961,7 @@ class HostSession:
             current = self._control_snapshot(action, options, step)
             if current != previous:
                 self.control_previews[context_id] = options, step, current
-                if not self._emit(context_message("sendToPropertyInspector", context_id, {"visualStateChanged": True})):
+                if not self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"visualStateChanged": True})):
                     break
 
     def _like_source(self):
@@ -1016,7 +1053,7 @@ class HostSession:
             projected = self._like_snapshot(style, options)
             if projected != previous:
                 self.like_previews[context] = style, options, projected
-                if not self._emit(context_message("sendToPropertyInspector", context, {"visualStateChanged": True})):
+                if not self._emit(self.codec.context_message("sendToPropertyInspector", context, {"visualStateChanged": True})):
                     break
 
     def _music_frame(self, style: Appearance) -> NowPlayingFrame:
@@ -1210,7 +1247,7 @@ class HostSession:
                                         refresh_position=refresh_position)
             if (state.player, frame) != (previous.player, projected):
                 self.wide_previews[context_id] = options, style, state, frame
-                if not self._emit(context_message("sendToPropertyInspector", context_id, {"visualStateChanged": True})):
+                if not self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"visualStateChanged": True})):
                     break
 
     def _wide_preview_frame(self, context_id, style, payload):
@@ -1243,7 +1280,7 @@ class HostSession:
             current = self._music_frame(style)
             if current != previous:
                 self.play_previews[context_id] = (style, current)
-                if not self._emit(context_message("sendToPropertyInspector", context_id, {"visualStateChanged": True})):
+                if not self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"visualStateChanged": True})):
                     break
 
     def _play_preview(self, context_id: str, style: Appearance, preview_state: object) -> NowPlayingFrame:
@@ -1280,7 +1317,7 @@ class HostSession:
             resolved = resolve(settings, action.removeprefix(ACTION_PREFIX), self.personal.store.data["theme"])
             if resolved is not settings:
                 visual = merge(visual or {}, resolved.to_host()["visual"])
-            self._emit(context_message("sendToPropertyInspector", context_id,
+            self._emit(self.codec.context_message("sendToPropertyInspector", context_id,
                                        {"legacyAppearance": {"request": request, "visual": visual}}))
             return
         if command == "visual-preview":
@@ -1359,7 +1396,7 @@ class HostSession:
             binding = self.contexts.get(context_id)
             lcd = binding is not None and self._lcd_active(context_id, binding)
             result = {"visualPreview": {"request": request, "state": label, "lcd": lcd,
-                                         "intactArtwork": cover is not None and cover.intact, "image": png_uri(frame)}}
+                                         "intactArtwork": cover is not None and cover.intact, "image": self.codec.png_uri(frame)}}
         elif command == "visual-import":
             response = {"request": request}
             encoded = payload.get("data")
@@ -1381,7 +1418,7 @@ class HostSession:
             result = {"visualImport": response}
         else:
             return
-        self._emit(context_message("sendToPropertyInspector", context_id, result))
+        self._emit(self.codec.context_message("sendToPropertyInspector", context_id, result))
 
     def _resolve_theme(self, binding, raw):
         if self.personal is None or binding.action not in INSPECTED_ACTIONS:
@@ -1432,7 +1469,7 @@ class HostSession:
             response = {"error": str(error)}
         except (OSError, ValueError, RecursionError):
             response = {"error": "Não foi possível validar ou armazenar a personalização."}
-        if not self._emit(context_message("sendToPropertyInspector", context,
+        if not self._emit(self.codec.context_message("sendToPropertyInspector", context,
                                           {"personalResult": {"request": request, **response}})):
             return
         theme = service.store.data["theme"]
@@ -1449,7 +1486,7 @@ class HostSession:
         if (service.store.data["revision"] != revision or response.get("copied")
                 or response.get("selected") or response.get("applied")):
             for inspector in tuple(self.visual_inspectors):
-                if not self._emit(context_message("sendToPropertyInspector", inspector,
+                if not self._emit(self.codec.context_message("sendToPropertyInspector", inspector,
                                                   {"personalChanged": True, "themeChanged": theme != previous})):
                     break
 

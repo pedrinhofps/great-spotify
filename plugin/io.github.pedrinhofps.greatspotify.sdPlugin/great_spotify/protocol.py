@@ -4,9 +4,11 @@ import base64
 import json
 from dataclasses import dataclass
 
+from . import encoders
+
 MAX_PACKET_BYTES = 2 * 1024 * 1024
 MAX_ID_LENGTH = 512
-EVENTS = frozenset({
+EVENTS = encoders.EVENTS | frozenset({
     "willAppear",
     "willDisappear",
     "didReceiveSettings",
@@ -63,6 +65,8 @@ def decode(data: bytes) -> Packet | None:
     if not isinstance(event, str) or event not in EVENTS or not valid_id(context):
         return None
     if ("action" in message and not valid_id(action)) or not isinstance(payload, dict):
+        return None
+    if event in encoders.EVENTS and not (valid_id(device) and valid_id(action) and encoders.valid(event, payload)):
         return None
     if event in ("willAppear", "didReceiveSettings"):
         if ("settings" in payload or event == "didReceiveSettings") and not isinstance(payload.get("settings"), dict):
