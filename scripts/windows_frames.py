@@ -1,4 +1,4 @@
-"""Prova interna. Renderiza dados sintéticos sem iniciar host, mídia ou OAuth."""
+"""Prova interna. Renderiza dados sintéticos sem host ou OAuth. GSMTC em leitura só com --read-media."""
 import time
 START = time.perf_counter()
 
@@ -88,42 +88,99 @@ def frames(output):
         raise ValueError("Falha no codec PNG.")
 
 
-def run(output):
+async def observe(output):
+    import asyncio
+
+    report = {}
+    ready = asyncio.Event()
+    started = time.perf_counter()
+
+    def elapsed():
+        return round((time.perf_counter() - started) * 1000, 2)
+
+    def changed(state):
+        if not media.available:
+            return
+        report.setdefault("discovery_ms", elapsed())
+        if state.track.title or state.track.art_url:
+            report.setdefault("properties_ms", elapsed())
+            ready.set()
+
+    from great_spotify.windows_native import media_runtime
+    report["imports_ms"] = elapsed()
+    async with media_runtime() as runtime:
+        from great_spotify.visual_assets import decode_image
+        report["setup_ms"] = elapsed()
+        media = runtime.media
+        unsubscribe = media.subscribe(changed)
+        try:
+            await asyncio.wait_for(ready.wait(), 6)
+        except asyncio.TimeoutError:
+            report["no_metadata"] = True
+        report["players"] = len(media.players)
+        if url := media.state.track.art_url:
+            before = elapsed()
+            data = await media.read_cover(url)
+            report["cover_ms"] = round(elapsed() - before, 2)
+            report["decoded"] = bool(data and decode_image(data).get_width())
+        report["ready_ms"] = elapsed()
+        result = render(output)
+        await asyncio.sleep(0)
+        unsubscribe()
+    result["media"] = report
+    return result
+
+
+def run(output, read_media=False):
     output.mkdir(parents=True, exist_ok=False)
     try:
         configure()
-        start = time.perf_counter()
-        result = {}
-        for name, data in frames(output):
-            if name == "render_ms":
-                render_ms = data
-                continue
-            size = struct.unpack(">II", data[16:24])
-            if not data.startswith(b"\x89PNG\r\n\x1a\n") or size != (452 if name == "widekey" else 196, 196):
-                raise ValueError("Quadro inválido.")
-            (output / (name + ".png")).write_bytes(data)
-            result[name] = round((time.perf_counter() - start) * 1000, 2)
-        from gi.repository import PangoCairo, Pango
-        import cairo
-        layout = PangoCairo.create_layout(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 452, 196)))
-        layout.set_font_description(Pango.FontDescription.from_string("Noto Sans Bold 22"))
-        layout.set_text("Maré de estrelas")
-        if layout.get_unknown_glyphs_count() or not 220 <= layout.get_pixel_size()[0] <= 260:
-            raise ValueError("Falha na medição dos glifos de teste.")
-        from great_spotify.render import ASSETS
-        families = {family.get_name() for family in PangoCairo.FontMap.get_default().list_families()}
-        if sys.platform == "win32" and not {"DejaVu Sans", "Noto Sans"} <= families:
-            raise RuntimeError("Fontes indisponíveis.")
-        summary = {"render_ms": render_ms, "cumulative_ms": result, "svg": len(list(ASSETS.glob("*.svg"))),
-                   "total_ms": round((time.perf_counter() - START) * 1000, 2)}
+        if read_media:
+            import asyncio
+            summary = asyncio.run(observe(output))
+        else:
+            summary = render(output)
         (output / "results.json").write_text(json.dumps(summary, indent=2), encoding="utf8")
         return 0
     except Exception as exc:
-        (output / "error.txt").write_text(f"{type(exc).__name__}: {exc}", encoding="utf8")
+        message = type(exc).__name__
+        if read_media:
+            message += " " + str(getattr(exc, "errno", None))
+        else:
+            message += f": {exc}"
+        (output / "error.txt").write_text(message, encoding="utf8")
         return 1
 
 
+def render(output):
+    start = time.perf_counter()
+    result = {}
+    for name, data in frames(output):
+        if name == "render_ms":
+            render_ms = data
+            continue
+        size = struct.unpack(">II", data[16:24])
+        if not data.startswith(b"\x89PNG\r\n\x1a\n") or size != (452 if name == "widekey" else 196, 196):
+            raise ValueError("Quadro inválido.")
+        (output / (name + ".png")).write_bytes(data)
+        result[name] = round((time.perf_counter() - start) * 1000, 2)
+    from gi.repository import PangoCairo, Pango
+    import cairo
+    layout = PangoCairo.create_layout(cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 452, 196)))
+    layout.set_font_description(Pango.FontDescription.from_string("Noto Sans Bold 22"))
+    layout.set_text("Maré de estrelas")
+    if layout.get_unknown_glyphs_count() or not 220 <= layout.get_pixel_size()[0] <= 260:
+        raise ValueError("Falha na medição dos glifos de teste.")
+    from great_spotify.render import ASSETS
+    families = {family.get_name() for family in PangoCairo.FontMap.get_default().list_families()}
+    if sys.platform == "win32" and not {"DejaVu Sans", "Noto Sans"} <= families:
+        raise RuntimeError("Fontes indisponíveis.")
+    summary = {"render_ms": render_ms, "cumulative_ms": result, "svg": len(list(ASSETS.glob("*.svg"))),
+               "total_ms": round((time.perf_counter() - START) * 1000, 2)}
+    return summary
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--read-media"]):
         sys.exit(2)
-    sys.exit(run(Path(sys.argv[1]).resolve()))
+    sys.exit(run(Path(sys.argv[1]).resolve(), len(sys.argv) == 3))

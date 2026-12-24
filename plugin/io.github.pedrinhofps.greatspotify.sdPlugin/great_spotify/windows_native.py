@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import contextmanager, suppress
+from contextlib import asynccontextmanager, contextmanager, suppress
 import ctypes
 
 from win32more.Windows.Foundation import IAsyncInfo, IClosable
@@ -90,3 +90,20 @@ class WinRT:
                 reader.Close()
         finally:
             raw.as_(IClosable).Close()
+
+
+@asynccontextmanager
+async def media_runtime():
+    # Entrar em MTA antes de importar os módulos que carregam GDK/GI.
+    with apartment():
+        from .runtime import load_manifest
+        from .volume_memory import VolumeMemory
+        from .windows_media import WindowsMedia
+        from .windows_runtime import WindowsRuntime
+
+        media = WindowsMedia(WinRT())
+        media.start()
+        try:
+            yield WindowsRuntime(media, load_manifest(), VolumeMemory.local())
+        finally:
+            await media.aclose()

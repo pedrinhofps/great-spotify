@@ -87,7 +87,7 @@ def prepare(base, cache):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("task", choices=["prepare", "test", "build", "probe"])
+    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "read-media"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--cache", type=Path)
     args = parser.parse_args()
@@ -117,13 +117,15 @@ def main():
         run(u / "bin/glib-compile-schemas.exe", env["GSETTINGS_SCHEMA_DIR"])
     elif args.task == "test":
         run(python, "-m", "unittest", "discover", "-s", "tests", cwd=ROOT)
+    elif args.task == "synthetic":
+        run(python, ROOT / "scripts/windows_synthetic.py")
     elif args.task == "build":
         entry = ROOT / "scripts/windows_frames.py"
         run(python, entry, base / "reference")
         (base / "codecs").mkdir()
         run(python, "-c", "from PIL import Image\nim=Image.open('reference/playing.png').convert('RGB')\n"
             "im.save('codecs/test.jpg')\nim.save('codecs/test.webp')")
-        flags = []
+        flags = ["--add-data", f"{BUNDLE / 'manifest.json'}:."]
         for folder in (BUNDLE / "assets", base / "fonts", base / "codecs"):
             flags.extend(["--add-data", f"{folder}:{folder.name}"])
         for name in ("Rsvg", "Gdk", "GdkPixbuf", "PangoCairo"):
@@ -141,7 +143,8 @@ def main():
             clean = {k: env[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive")}
             clean.update(PATH=str(system), TEMP=temp, TMP=temp, USERPROFILE=temp, APPDATA=temp, LOCALAPPDATA=temp)
             out = dest / "Quadros"
-            subprocess.run([app / "GreatSpotifyProbe.exe", out], cwd=dest, check=True, env=clean, timeout=90)
+            options = ["--read-media"] if args.task == "read-media" else []
+            subprocess.run([app / "GreatSpotifyProbe.exe", out, *options], cwd=dest, check=True, env=clean, timeout=90)
             files = list((base / "reference").glob("*.png"))
             if len(files) != 12 or any(p.read_bytes() != (out / p.name).read_bytes() for p in files):
                 raise ValueError("Divergência entre o compositor local e o pacote.")
