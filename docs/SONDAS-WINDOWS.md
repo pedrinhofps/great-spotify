@@ -2,6 +2,8 @@
 
 Base de comparação **v1.0.1**. Estes scripts ficam fora do pacote Linux. Não instalam o plugin, não abrem os hosts e não enviam comandos de mídia. O usuário final não precisa executar as sondas.
 
+A [8C](WINDOWS.md#serviço-de-mídia-8c) usa win32more no ambiente gráfico, com prova de leitura e produtor SMTC sintético separados. As instruções PyWinRT abaixo documentam a coleta original da 8A. Não misturar as extensões entre ambientes.
+
 ## Verificação offline
 
 Na raiz desta árvore de distribuição, com Python 3.10 ou posterior, execute `python -B scripts/check_windows_8a.py -v`. Só usa a biblioteca padrão. Confere argumentos, registro, teclas, limitação dos dials na 1.0.1, identificação de superfícies, classificação de players e troca simulada de sessão com remoção de assinaturas. O teste de dial preserva a rejeição de mensagens incompletas. O [laboratório de desenvolvimento](WINDOWS.md) exercita os eventos válidos e a distribuição gráfica.
