@@ -1,0 +1,126 @@
+"""Ambiente UCRT64 descartável. Executar com CPython do desenvolvedor no Windows."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from xml.sax.saxutils import escape
+
+ROOT = Path(__file__).resolve().parents[1]
+BUNDLE = next((ROOT / "plugin").glob("*.sdPlugin"))
+LOCK = json.loads(Path(__file__).with_name("windows_packages.json").read_text("utf8"))
+
+
+def prepare(base, cache):
+    base.mkdir(parents=True, exist_ok=False)
+    if not str(base).isascii():
+        raise ValueError("Use diretório ASCII para as ferramentas de compilação.")
+    fonts = base / "fonts"
+    fonts.mkdir()
+    pool = base / "pkgs"
+    pool.mkdir()
+    system = Path(os.environ["SystemRoot"]) / "System32"
+
+    def fetch(item):
+        name, sha, url = item
+        src = cache / name if cache else None
+        if not src or not src.is_file():
+            src = pool / name
+            subprocess.run([system / "curl.exe", "--proto", "=https", "--retry", "2",
+                            "-fsSL", url, "-o", src], check=True)
+        if hashlib.sha256(src.read_bytes()).hexdigest() != sha:
+            raise ValueError("SHA-256 incorreto em " + name)
+        return src
+
+    packages = [(name, pair[0], "https://repo.msys2.org/mingw/ucrt64/" + name)
+                for name, pair in LOCK["msys2"].items()]
+    with ThreadPoolExecutor(6) as workers:
+        for archive in workers.map(fetch, packages):
+            subprocess.run([system / "tar.exe", "-xf", archive, "--exclude=*.a", "--exclude=*.h",
+                            "--exclude=*.pyc", "--exclude=*.mo", "ucrt64/"], cwd=base, check=True)
+    u = base / "ucrt64"
+    for family in ("Sans", "Serif"):
+        for suffix in ("", "-Bold"):
+            shutil.copy(u / "share/fonts/TTF" / f"DejaVu{family}{suffix}.ttf", fonts)
+    shutil.copy(u / "share/licenses/ttf-dejavu/LICENSE", fonts / "DEJAVU.txt")
+    for name, sha in LOCK["noto"].items():
+        part = "LICENSE" if name == "OFL.txt" else "hinted/ttf/NotoSans/" + name
+        url = "https://raw.githubusercontent.com/notofonts/noto-fonts/main/" + part
+        shutil.copy(fetch((name, sha, url)), fonts / name)
+    (base / "fonts.conf").write_text(
+        f"<fontconfig><dir>{escape(fonts.as_posix())}</dir>"
+        f"<cachedir>{escape(base.as_posix())}/font-cache</cachedir>"
+        "<match><test name='family'><string>Sans</string></test>"
+        "<edit name='family' mode='prepend'><string>Noto Sans</string></edit></match></fontconfig>",
+        encoding="utf8")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("task", choices=["prepare", "test", "build", "probe"])
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--cache", type=Path)
+    args = parser.parse_args()
+    base = args.folder.resolve()
+    if args.task == "prepare":
+        prepare(base, args.cache)
+    u = base / "ucrt64"
+    python = u / "bin/python.exe"
+    system = Path(os.environ["SystemRoot"]) / "System32"
+    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive")}
+    env.update(PATH=f"{u / 'bin'};{system}", TEMP=str(base), TMP=str(base), HOME=str(base),
+               LOCALAPPDATA=str(base / "local"), APPDATA=str(base / "app"), USERPROFILE=str(base),
+               PYTHONNOUSERSITE="1", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
+               PYTHONPATH=f"{BUNDLE};{ROOT};{ROOT / 'tests'}", PANGOCAIRO_BACKEND="fc",
+               FONTCONFIG_FILE=str(base / "fonts.conf"), GI_TYPELIB_PATH=str(u / "lib/girepository-1.0"),
+               GDK_PIXBUF_MODULE_FILE=str(u / "lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"),
+               GSETTINGS_SCHEMA_DIR=str(u / "share/glib-2.0/schemas"), GSETTINGS_BACKEND="memory",
+               GIO_USE_PROXY_RESOLVER="dummy")
+    for key in ("cache", "state", "config", "data"):
+        env[f"XDG_{key.upper()}_HOME"] = str(base / key)
+
+    def run(*cmd, cwd=base):
+        subprocess.run(cmd, cwd=cwd, env=env, check=True)
+
+    if args.task == "prepare":
+        run(u / "bin/gdk-pixbuf-query-loaders.exe", "--update-cache")
+        run(u / "bin/glib-compile-schemas.exe", env["GSETTINGS_SCHEMA_DIR"])
+    elif args.task == "test":
+        run(python, "-m", "unittest", "discover", "-s", "tests", cwd=ROOT)
+    elif args.task == "build":
+        entry = ROOT / "scripts/windows_frames.py"
+        run(python, entry, base / "reference")
+        (base / "codecs").mkdir()
+        run(python, "-c", "from PIL import Image\nim=Image.open('reference/playing.png').convert('RGB')\n"
+            "im.save('codecs/test.jpg')\nim.save('codecs/test.webp')")
+        flags = []
+        for folder in (BUNDLE / "assets", base / "fonts", base / "codecs"):
+            flags.extend(["--add-data", f"{folder}:{folder.name}"])
+        for name in ("Rsvg", "Gdk", "GdkPixbuf", "PangoCairo"):
+            flags.extend(["--hidden-import", "gi.repository." + name])
+        for name in ("gi.repository.Soup", "tkinter", "PIL", "setuptools"):
+            flags.extend(["--exclude-module", name])
+        run(python, "-m", "PyInstaller", "--onedir", "--windowed", "--noupx",
+            "--name", "GreatSpotifyProbe", "--paths", BUNDLE, *flags,
+            "--hidden-import", "gi._gi_cairo", "--distpath", base / "bin", entry)
+    else:
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=base, prefix="Prova São Paulo 音 ") as temp:
+            dest = Path(temp)
+            app = shutil.copytree(base / "bin/GreatSpotifyProbe", dest / "App local")
+            clean = {k: env[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive")}
+            clean.update(PATH=str(system), TEMP=temp, TMP=temp, USERPROFILE=temp, APPDATA=temp, LOCALAPPDATA=temp)
+            out = dest / "Quadros"
+            subprocess.run([app / "GreatSpotifyProbe.exe", out], cwd=dest, check=True, env=clean, timeout=90)
+            files = list((base / "reference").glob("*.png"))
+            if len(files) != 12 or any(p.read_bytes() != (out / p.name).read_bytes() for p in files):
+                raise ValueError("Divergência entre o compositor local e o pacote.")
+            print((out / "results.json").read_text("utf8"))
+
+
+if __name__ == "__main__":
+    main()
