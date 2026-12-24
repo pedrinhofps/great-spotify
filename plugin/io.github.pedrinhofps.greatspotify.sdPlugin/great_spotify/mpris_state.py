@@ -155,6 +155,7 @@ class MediaState:
     rate: float | None = None
     position_base_us: int | None = None
     position_anchor: float = 0.0
+    muted: bool | None = None
 
     @property
     def has_media(self) -> bool:

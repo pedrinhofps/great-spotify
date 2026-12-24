@@ -194,7 +194,7 @@ class ControlFrame:
 
 def state_index(kind: str, state: MediaState) -> int | None:
     if kind == "mute" and state.volume is not None:
-        return int(state.volume > 0)
+        return int(state.volume > 0 and not state.muted)
     if kind == "shuffle" and state.shuffle is not None:
         return int(state.shuffle)
     return LOOP_INDEX.get(state.loop) if kind == "repeat" else None

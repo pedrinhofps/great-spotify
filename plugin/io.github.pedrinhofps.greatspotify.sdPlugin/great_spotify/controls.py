@@ -1,5 +1,6 @@
 """Ações individuais de reprodução e fila compartilhada do Spotify local."""
 
+import asyncio
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -41,9 +42,11 @@ class Intent:
 class PlaybackControls:
     """Mantém a ordem dos eventos aceitos e resolve cada operação sobre estado recente."""
 
-    def __init__(self, media: Media, memory: VolumeMemory) -> None:
+    def __init__(self, media: Media, memory: VolumeMemory, *, volume=None) -> None:
         self.media = media
         self.memory = memory
+        self.volume = volume
+        self._scheduled = None
         self._pending: deque[Intent] = deque()
         self._working = False
         self._draining = False
@@ -71,6 +74,9 @@ class PlaybackControls:
             self._unsubscribe()
             self._unsubscribe = None
             self._session += 1
+        if self._scheduled:
+            self._scheduled.cancel()
+            self._scheduled = None
         dropped, self._pending = self._pending, deque()
         for intent in dropped:
             intent.done(CommandResult.CANCELLED)
@@ -91,6 +97,9 @@ class PlaybackControls:
             if state.player == SPOTIFY:
                 self.memory.write(previous)
 
+    def _provider(self, action):
+        return self.volume if self.volume is not None and action in VOLUME_ACTIONS else self.media
+
     def submit(self, action_id: str, settings: Settings | None, done: Completion, *,
                current: Callable[[], bool] = lambda: True) -> None:
         action = action_id.removeprefix(ACTION_PREFIX)
@@ -101,17 +110,26 @@ class PlaybackControls:
             done(CommandResult.SETTINGS)
         elif self._unsubscribe is None:
             done(CommandResult.CANCELLED)
-        elif not self.media.available:
+        elif not self._provider(action).available:
             done(CommandResult.UNAVAILABLE)
         elif len(self._pending) >= MAX_PENDING:
             done(CommandResult.QUEUE_FULL)
         else:
-            self._pending.append(Intent(action, settings, self.media.target_generation, self._session, done, current))
-            self._drain()
+            self._pending.append(Intent(action, settings, self._provider(action).target_generation,
+                                        self._session, done, current))
+            if self.volume is not None and action in VOLUME_ACTIONS:
+                self._defer()
+            elif not self._scheduled:
+                self._drain()
+
+    def _defer(self):
+        if not self._scheduled and not self._working:
+            self._scheduled = asyncio.get_running_loop().call_soon(self._drain)
 
     def _drain(self) -> None:
         if self._draining:
             return
+        self._scheduled = None
         self._draining = True
         try:
             while self._pending and not self._working:
@@ -135,10 +153,16 @@ class PlaybackControls:
                         self._working = False
                         self._drain()
 
-                if first.target != self.media.target_generation:
+                if first.target != self._provider(first.action).target_generation:
                     finish(CommandResult.STALE)
                 elif first.action in VOLUME_ACTIONS:
-                    self._volume(batch, finish)
+                    if self.volume is None:
+                        self._volume(batch, finish)
+                    else:
+                        finish(self.volume.apply(first.target, options, lambda v: self._stepped(v, batch)))
+                        if self._pending:
+                            self._defer()
+                        break
                 elif first.action in MODE_PROPERTIES:
                     self._playback_mode(first, finish)
                 elif first.action == "previous":
