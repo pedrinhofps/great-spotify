@@ -32,11 +32,18 @@ class Player:
     revision: int = 0
     at_notification: Timeline | None = None
     track_generation: int = 0
+    art_generation: int = 0
     reading: asyncio.Task | None = None
     thumbnail: object = None
     cover: asyncio.Task | None = None
     retry: asyncio.Handle | None = None
     changed: asyncio.Event = field(default_factory=asyncio.Event)
+
+
+def without_seek(state):
+    caps = state.capabilities
+    methods = caps.methods - {"Seek", "SetPosition"}
+    return replace(state, capabilities=replace(caps, methods=methods, can_control=bool(methods or caps.writable)))
 
 
 def listen(stack, obj, event, receive):
@@ -166,7 +173,8 @@ class WindowsMedia:
     def _sync(self):
         for player in self._registry.values():
             if player is not self._target and not self._observers:
-                self._detach(player)
+                if player.subscriptions or player.retry:
+                    self._detach(player)
             elif player.subscriptions is None and player.retry is None:
                 self._attach(player)
 
@@ -202,7 +210,7 @@ class WindowsMedia:
                 task.cancel()
         player.reading = player.thumbnail = player.cover = player.timeline = None
         player.revision += 1
-        player.discarded_stamp = 0
+        player.discarded_stamp = player.track_generation = 0
         player.loaded = False
         player.snapshot = EMPTY
         player.changed.set()
@@ -244,8 +252,7 @@ class WindowsMedia:
             sample = None
         state, player.timeline = anchor(before, state, player.timeline, sample, now, self.wall())
         if player.timeline is None or player.timeline.minimum >= player.timeline.maximum:
-            caps = state.capabilities
-            state = replace(state, capabilities=replace(caps, methods=caps.methods - {"Seek", "SetPosition"}))
+            state = without_seek(state)
         player.loaded = True
         self._update(player, replace(state, player=player.name))
         return True
@@ -277,13 +284,15 @@ class WindowsMedia:
             player.cover = None
             player.thumbnail = thumbnail
             if (changed and player.track_generation and player.timeline
-                    and player.timeline == player.at_notification):
+                    and player.timeline == player.at_notification and player.timeline.position > 500_000):
                 # Uma notificação de faixa pode anteceder a nova timeline.
                 player.discarded_stamp = player.timeline.stamp
                 player.timeline = None
-                state = replace(state, position_base_us=0, position_anchor=self.clock())
-            player.track_generation += 1
-            url = f"gsmtc://{player.owner}/{player.track_generation}" if thumbnail else ""
+                state = replace(without_seek(state), position_base_us=0, position_anchor=self.clock())
+            if changed:
+                player.track_generation += 1
+            player.art_generation += 1
+            url = f"gsmtc://{player.owner}/{player.art_generation}" if thumbnail else ""
             self._update(player, replace(state, track=replace(track, art_url=url,
                          duration_us=player.timeline.duration if player.timeline else None)))
         player.changed.set()
@@ -493,7 +502,8 @@ class WindowsMedia:
         if key == "SetPosition":
             position = state.position_at(self.clock())
             return (position is not None and abs(position - value) <= 500_000
-                    and (state.position_anchor != before.position_anchor
+                    and (state.position_base_us != before.position_base_us
+                         or state.position_anchor != before.position_anchor
                          or before.position_at(self.clock()) == value))
         return state.track.identity != before.track.identity and bool(
             state.track.title or state.track.artist or state.track.album)
@@ -505,7 +515,8 @@ class WindowsMedia:
         for attempt in range(2):
             if player is not self._target or not self._sample(player):
                 return Result.STALE
-            if key in ("Next", "Previous") and not player.reading and player.snapshot.track == before.track:
+            if (key in ("Next", "Previous") and not player.reading
+                    and player.snapshot.track.identity == before.track.identity):
                 self._read(player)
             while player is self._target:
                 if key == "SetPosition" and player.track_generation != track:
