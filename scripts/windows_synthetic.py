@@ -60,10 +60,36 @@ class Fixture:
         updater.MusicProperties.Title = self.marker + str(self.index)
         updater.Update()
 
-    def position(self, value):
+    async def publish(self, data, duration, position):
+        """Apenas no produtor local, sem arquivo ou fonte de áudio."""
+        from win32more.Windows.Storage.Streams import (
+            DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference,
+        )
+        from great_spotify.windows_native import operation
+
+        stream = InMemoryRandomAccessStream()
+        writer = DataWriter.CreateDataWriter(stream.GetOutputStreamAt(0))
+        try:
+            writer.WriteBytes(bytearray(data))
+            if await operation(writer.StoreAsync()) != len(data):
+                raise ValueError("Miniatura incompleta.")
+            await operation(writer.FlushAsync())
+        finally:
+            writer.Close()
+        self.index += 1
+        updater = self.controls.DisplayUpdater
+        updater.Type = 1
+        updater.MusicProperties.Title = self.marker + str(self.index)
+        updater.MusicProperties.Artist = "Estúdio de teste"
+        updater.Thumbnail = RandomAccessStreamReference.CreateFromStream(stream)
+        updater.Update()
+        self.stream = stream
+        self.position(timedelta(seconds=position), duration)
+
+    def position(self, value, duration=240):
         timeline = Timeline()
         timeline.StartTime = timeline.MinSeekTime = timedelta()
-        timeline.EndTime = timeline.MaxSeekTime = timedelta(minutes=4)
+        timeline.EndTime = timeline.MaxSeekTime = timedelta(seconds=duration)
         timeline.Position = value
         self.controls.UpdateTimelineProperties(timeline)
 

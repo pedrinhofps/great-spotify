@@ -87,7 +87,7 @@ def prepare(base, cache):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "bursts", "read-media"])
+    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "bursts", "read-media", "integrated", "display"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--cache", type=Path)
     args = parser.parse_args()
@@ -123,6 +123,12 @@ def main():
         run(python, ROOT / "scripts/windows_audio_lab.py")
     elif args.task == "synthetic":
         run(python, ROOT / "scripts/windows_synthetic.py")
+    elif args.task == "display":
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=base) as temp:
+            out = Path(temp) / "frames"
+            run(python, ROOT / "scripts/windows_frames.py", out, "--integrated")
+            print((out / "results.json").read_text("utf8"))
     elif args.task == "build":
         entry = ROOT / "scripts/windows_frames.py"
         run(python, entry, base / "reference")
@@ -147,7 +153,7 @@ def main():
             clean = {k: env[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive")}
             clean.update(PATH=str(system), TEMP=temp, TMP=temp, USERPROFILE=temp, APPDATA=temp, LOCALAPPDATA=temp)
             out = dest / "Quadros"
-            options = ["--read-media"] if args.task == "read-media" else []
+            options = [] if args.task == "probe" else ["--" + args.task]
             subprocess.run([app / "GreatSpotifyProbe.exe", out, *options], cwd=dest, check=True, env=clean, timeout=90)
             files = list((base / "reference").glob("*.png"))
             if len(files) != 12 or any(p.read_bytes() != (out / p.name).read_bytes() for p in files):

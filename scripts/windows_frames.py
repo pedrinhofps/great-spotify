@@ -88,7 +88,7 @@ def frames(output):
         raise ValueError("Falha no codec PNG.")
 
 
-async def observe(output):
+async def observe(output, integrated=False):
     import asyncio
 
     report = {}
@@ -131,22 +131,27 @@ async def observe(output):
         result = render(output)
         await asyncio.sleep(0)
         unsubscribe()
+        if integrated:
+            from windows_display_lab import integrated as run_host
+            report["host"] = await run_host(runtime)
     result["media"] = report
     return result
 
 
-def run(output, read_media=False):
+def run(output, read_media=False, integrated=False):
     output.mkdir(parents=True, exist_ok=False)
     try:
         configure()
         if read_media:
             import asyncio
-            summary = asyncio.run(observe(output))
+            summary = asyncio.run(observe(output, integrated))
         else:
             summary = render(output)
         (output / "results.json").write_text(json.dumps(summary, indent=2), encoding="utf8")
         return 0
     except Exception as exc:
+        if not getattr(sys, "frozen", False):
+            raise
         message = type(exc).__name__
         if read_media:
             message += " " + str(getattr(exc, "errno", None))
@@ -185,6 +190,6 @@ def render(output):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--read-media"]):
+    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--read-media"], ["--integrated"]):
         sys.exit(2)
-    sys.exit(run(Path(sys.argv[1]).resolve(), len(sys.argv) == 3))
+    sys.exit(run(Path(sys.argv[1]).resolve(), len(sys.argv) == 3, "--integrated" in sys.argv))
