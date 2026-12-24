@@ -5,10 +5,11 @@ import asyncio
 from contextlib import asynccontextmanager, contextmanager, suppress
 import ctypes
 
-from win32more.Windows.Foundation import IAsyncInfo, IClosable
+# A projeção Foundation já exporta a interface COM base. Importar toda
+# Win32.System.Com apenas pelo IID acrescentava 65 módulos no UCRT64.
+from win32more.Windows.Foundation import IAsyncInfo, IClosable, IUnknown
 from win32more.Windows.Media.Control import GlobalSystemMediaTransportControlsSessionManager
 from win32more.Windows.Storage.Streams import DataReader, IRandomAccessStream
-from win32more.Windows.Win32.System.Com import IUnknown
 
 
 @contextmanager
