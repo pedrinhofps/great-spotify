@@ -35,9 +35,10 @@ class Request:
     retries: int = 0
     renewed: bool = False
     cache_revision: int = 0
+    group: object = None
 
     def key(self):
-        return self.generation, self.url, self.scopes, self.cache_revision
+        return self.generation, self.url, self.scopes, self.cache_revision, self.group
 
 
 class SpotifyApi:
@@ -58,7 +59,7 @@ class SpotifyApi:
         session.on_invalidate = self.invalidate
 
     def request(self, method, path, callback, *, query=None, body=None, scopes=frozenset(),
-                cancel=None, cache_seconds=0, validate=None, before_send=None):
+                cancel=None, cache_seconds=0, validate=None, before_send=None, group=None):
         """Valide o formato do endpoint antes de consumir os dados. Retorna cancelamento individual."""
         cancel = cancel if cancel is not None else Gio.Cancellable()
 
@@ -89,7 +90,7 @@ class SpotifyApi:
             return cancel.cancel
 
         generation = self.session.generation
-        key = generation, url, scopes, self.cache_revision
+        key = generation, url, scopes, self.cache_revision, group
         if self.closed or cancel.is_cancelled():
             deliver(HttpResult(error="cancelled"))
             return cancel.cancel
@@ -111,7 +112,7 @@ class SpotifyApi:
                 deliver(HttpResult(error="busy"))
                 return cancel.cancel
             request = Request(method, url, body, scopes, generation, cache_seconds, before_send,
-                              cache_revision=self.cache_revision)
+                              cache_revision=self.cache_revision, group=group)
             if method == "GET":
                 self.reads[key] = request
             self.pending.append(request)

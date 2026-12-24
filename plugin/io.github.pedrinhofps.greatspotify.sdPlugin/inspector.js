@@ -120,6 +120,8 @@ function spotifyConnection(panel, send) {
   const cancel = field("cancel");
   const disconnect = field("disconnect");
   const consent = field("library-confirm");
+  const computer = field("computer");
+  const bind = field("bind");
   let current;
   let timer;
 
@@ -140,6 +142,15 @@ function spotifyConnection(panel, send) {
     field("setup").hidden = Boolean(current?.connected);
     field("library").hidden = !current?.account?.id
       || !["user-library-read", "user-library-modify"].every((scope) => current.scopes.includes(scope));
+    if (computer && bind) {
+      const local = current?.computer;
+      computer.hidden = !local;
+      computer.textContent = local?.ticket
+        ? "Confirme apenas se " + local.name + " é este computador e o Spotify local está tocando ou pausado na conta acima."
+        : local?.message || "";
+      bind.hidden = !local?.ticket;
+      bind.disabled = locked || !local?.ticket;
+    }
     consent.checked = current?.confirmed === true;
     consent.disabled = locked || !current?.account?.id;
     account.textContent = current?.account?.id
@@ -150,6 +161,10 @@ function spotifyConnection(panel, send) {
   function request(operation) {
     clearTimeout(timer);
     const payload = {command: "spotify-connection", operation};
+    if (operation === "confirm-computer") {
+      payload.ticket = current?.computer?.ticket;
+      payload.generation = current?.generation;
+    }
     if (operation === "connect") payload.clientId = client.value.trim();
     if (operation === "confirm-library" || operation === "revoke-library") {
       payload.accountId = current?.account?.id;
@@ -195,6 +210,7 @@ function spotifyConnection(panel, send) {
   client.oninput = controls;
   connect.onclick = () => request("connect");
   cancel.onclick = () => request("cancel");
+  if (bind) bind.onclick = () => request("confirm-computer");
   consent.onchange = () => request(consent.checked ? "confirm-library" : "revoke-library");
   disconnect.onclick = () => request("disconnect");
   field("copy-uri").onclick = async () => {

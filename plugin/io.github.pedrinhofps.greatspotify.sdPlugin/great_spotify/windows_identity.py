@@ -1,0 +1,243 @@
+"""Vínculo Connect confirmado pelo usuário, com evidência efêmera por sessão GSMTC."""
+import asyncio
+from hashlib import sha256
+import secrets
+import socket
+import time
+
+from gi.repository import Gio
+
+from . import storage
+from .mpris_state import Playback, SPOTIFY
+from .spotify_playlists import READ_PLAYER, parse_device, parse_state
+from .windows_connect import LocalBinding
+
+POLL = 15
+VALID = 22
+WRITE_WINDOW = 3
+
+
+def candidate(listing, hostname):
+    rows = listing.get("devices") if isinstance(listing, dict) else None
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
+        return None
+    devices = [parse_device(row) for row in rows]
+    if (not all(devices) or len({d.identity for d in devices}) != len(devices)
+            or sum(d.active for d in devices) != 1):
+        return None
+    local = [i for i, d in enumerate(devices) if d.name.casefold() == hostname.casefold()]
+    if len(local) != 1:
+        return None
+    index = local[0]
+    if devices[index].local_candidate:
+        return devices[index], rows[index].get("volume_percent")
+
+
+def matches(raw, media, device):
+    """A URI vem exclusivamente de item. Os textos só podem vetar a operação."""
+    state = parse_state(raw)
+    local = media.state
+    track = local.track
+    pos = media.position_us()
+    if (not state or not state.track or state.device != device or not device.local_candidate
+            or state.playing is not (local.playback is Playback.PLAYING)
+            or pos is None or state.position is None or abs(pos // 1000 - state.position) > 2000
+            or raw.get("currently_playing_type") != "track"):
+        return None
+    item = raw["item"]
+    artists = item.get("artists")
+    duration = item.get("duration_ms")
+    if (item.get("id") != state.track.split(":")[-1] or item.get("type") != "track"
+            or item.get("is_local") is not False or item.get("is_playable") is False
+            or item.get("restrictions") or not track.title or item.get("name") != track.title
+            or not track.artist or not isinstance(artists, list) or not artists
+            or not all(isinstance(a, dict) and isinstance(a.get("name"), str) for a in artists)
+            or track.artist != ", ".join(a["name"] for a in artists)
+            or not track.duration_us or type(duration) is not int or duration <= 0
+            or abs(duration - track.duration_us // 1000) > 1000 or state.position > duration):
+        return None
+    if track.album and (not isinstance(item.get("album"), dict) or item["album"].get("name") != track.album):
+        return None
+    return state
+
+
+class LocalIdentity:
+    def __init__(self, api, media, library, *, hostname=None, clock=time.monotonic):
+        self.api, self.media, self.library = api, media, library
+        self.session = api.session
+        self.hostname = hostname or socket.gethostname()
+        self.clock = clock
+        self.key = self.binding = self.offer = self.pending = self.timer = None
+        self.state = self.level = None
+        self.expires = 0
+        self.ticket = ""
+        self.error = ""
+        self.listeners = set()
+        self.demand = False
+        self.revision = 0
+
+    def _source(self):
+        account = self.library.account
+        state = self.media.state
+        tokens = self.session.tokens
+        if (self.demand and tokens and READ_PLAYER <= tokens.scopes and account and self.media.available
+                and state.player == SPOTIFY and state.playback in (Playback.PLAYING, Playback.PAUSED)
+                and (owner := self.media.owner_for(state)) and state.track.duration_us):
+            return (account["id"], self.session.generation, owner, self.media.target_generation,
+                    state.track, state.playback)
+
+    def __call__(self):
+        if self.binding and self.clock() < self.expires and self.key == self._source():
+            return self.binding
+
+    def target(self, state):
+        binding = self()
+        if binding and state is self.media.state and self.media.owner_for(state) == binding.owner:
+            return binding.owner, binding.track
+
+    def local(self):
+        if (b := self()) and (pos := self.media.position_us()) is not None:
+            return b.owner, b.track, self.media.state.playback is Playback.PLAYING, pos // 1000
+
+    def _marker(self, binding):
+        key = self.session.config.client_id + "/" + binding.account
+        name = "computer-" + sha256(key.encode()).hexdigest()
+        signature = sha256("\0".join(binding.device).encode()).digest()
+        return self.session.file.path.parent / name, signature
+
+    def _known(self, binding):
+        path, expected = self._marker(binding)
+        try:
+            with storage.read_binary(path) as stream:
+                return stream.read(33) == expected
+        except OSError:
+            return False
+
+    def status(self):
+        b = self()
+        if b:
+            return {"message": "Computador vinculado · " + b.device[1], "bound": True}
+        if self.offer and self.key == self._source() and self.clock() < self.expires:
+            return {"name": self.offer.device[1], "ticket": self.ticket}
+        return {"message": self.error or "Dispositivo local indisponível. Ative o Spotify neste computador."}
+
+    def confirm(self, ticket, generation):
+        if (not self.offer or not ticket or ticket != self.ticket or self.clock() >= self.expires
+                or self.key != self._source() or generation != self.session.generation):
+            return False
+        path, signature = self._marker(self.offer)
+        try:
+            storage.atomic_bytes(path, signature)
+        except OSError:
+            self.error = "Não foi possível salvar o vínculo."
+            self.offer = None
+            self._notify()
+            return False
+        self.sync(True, force=True)
+        return True
+
+    def _notify(self):
+        for callback in tuple(self.listeners):
+            callback()
+
+    def sync(self, demand, *, force=False):
+        self.demand = demand
+        if demand:
+            self.library.request_account()
+        source = self._source()
+        if self.key == source and not force:
+            return
+        self.revision += 1
+        self.key = source
+        if self.pending:
+            self.pending.cancel()
+        if self.timer:
+            self.timer.cancel()
+        self.pending = self.timer = self.binding = self.offer = self.state = self.level = None
+        self.error = self.ticket = ""
+        if source:
+            self.timer = asyncio.get_running_loop().call_later(.15, self._refresh)
+        self._notify()
+
+    def _refresh(self):
+        self.timer = None
+        if not self.key or self.key != self._source():
+            self.sync(self.demand)
+            return
+        cancel = self.pending = Gio.Cancellable()
+
+        def received(binding, state, level, error):
+            if self.pending is not cancel:
+                return
+            self.pending = None
+            self.expires = self.clock() + VALID
+            self.offer = self.binding = None
+            self.error = {"network": "Sem conexão com a internet.", "timeout": "O Spotify demorou a responder.",
+                          "forbidden": "O Spotify recusou o acesso.", "premium": "Spotify Premium necessário.",
+                          "rate_limited": "Limite de solicitações do Spotify."}.get(error, "")
+            if binding:
+                if self._known(binding):
+                    self.binding = binding
+                else:
+                    self.offer = binding
+                    self.ticket = secrets.token_hex(16)
+            self.state, self.level = state, level
+            self.timer = asyncio.get_running_loop().call_later(POLL if binding else 30, self._refresh)
+            self._notify()
+
+        self._probe(cancel, received)
+
+    def _probe(self, cancel, done, *, writing=False):
+        source, revision = self.key, self.revision
+        started = self.clock()
+        group = object() if writing else None
+
+        def valid():
+            return (source and self._source() == source and revision == self.revision
+                    and not cancel.is_cancelled() and self.clock() - started < (WRITE_WINDOW if writing else 7))
+
+        def fail(error):
+            done(None, None, None, error or "local")
+
+        def listed(result):
+            match = candidate(result.data, self.hostname)
+            if not valid() or not match:
+                fail(result.error)
+                return
+            device, volume = match
+
+            def observed(reply):
+                if not valid() or not (state := matches(reply.data, self.media, device)):
+                    fail(reply.error)
+                    return
+                binding = LocalBinding(*source[:4], device.signature, state.track, source[4])
+                level = volume if (device.volume and type(volume) is int and 0 <= volume <= 100
+                                   and state.volume == volume) else None
+                done(binding, state, level, "")
+
+            self.api.request("GET", "/me/player", observed, scopes=READ_PLAYER, cancel=cancel, group=group)
+
+        self.api.request("GET", "/me/player/devices", listed, scopes=READ_PLAYER, cancel=cancel, group=group)
+
+    def verify(self, binding, cancel, done):
+        deadline = self.clock() + WRITE_WINDOW
+        revision = self.revision
+
+        def live():
+            return bool(binding and binding == self() and self.revision == revision
+                        and not cancel.is_cancelled() and self.clock() < deadline)
+
+        def received(current, state, level, error):
+            if current != binding or not live():
+                done(None, None, None, error or "local")
+            else:
+                done(live, state, level, "")
+
+        if live():
+            self._probe(cancel, received, writing=True)
+        else:
+            done(None, None, None, "local")
+
+    def close(self):
+        self.listeners.clear()
+        self.sync(False)

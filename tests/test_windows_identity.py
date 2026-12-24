@@ -1,0 +1,121 @@
+"""Vínculo por conta confirmado no inspector, independente da arte GSMTC."""
+import asyncio
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+
+from gi.repository import Gio
+from great_spotify.mpris_state import MediaState, Playback, SPOTIFY, Track
+from great_spotify.spotify_models import HttpResult
+from great_spotify.windows_identity import LocalIdentity, READ_PLAYER, candidate, matches
+
+
+class Fixture:
+    def __init__(self, root):
+        self.session = SimpleNamespace(generation=1, tokens=SimpleNamespace(scopes=READ_PLAYER),
+            config=SimpleNamespace(client_id="a"*32), file=SimpleNamespace(path=root/"connection.json"))
+        self.library = SimpleNamespace(account={"id": "test"}, request_account=lambda: None)
+        self.media = SimpleNamespace(target_generation=1, available=True, owner_for=lambda _: "gsm",
+            state=MediaState(player=SPOTIFY, playback=Playback.PLAYING,
+            track=Track(title="Lua", artist="Exemplo", duration_us=90000000)), position_us=lambda: 5000000)
+        self.device = dict(id="pc1", type="Computer", name="PC", is_active=True,
+            supports_volume=True, volume_percent=20, is_restricted=False, is_private_session=False)
+        self.item = dict(id="a"*22, uri="spotify:track:"+"a"*22, type="track", name="Lua",
+            artists=[{"name":"Exemplo"}], duration_ms=90000, is_local=False)
+        self.state = dict(device=self.device, item=self.item, currently_playing_type="track",
+                          is_playing=True, progress_ms=5000)
+        self.listing = dict(devices=[self.device])
+        self.responses = []
+
+    def request(self, method, path, done, **kwargs):
+        reply = HttpResult(data=self.listing if path.endswith("/devices") else self.state)
+        self.responses.append(lambda: done(reply))
+
+    def link(self):
+        return LocalIdentity(self, self.media, self.library, hostname="PC")
+
+    def flush(self):
+        while self.responses:
+            self.responses.pop(0)()
+
+
+class Identity(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.f = Fixture(Path(tmp.name))
+        self.link = self.f.link()
+        self.addCleanup(self.link.close)
+
+    def refresh(self):
+        self.link.sync(True, force=True)
+        self.link.timer.cancel()
+        self.link._refresh()
+        self.f.flush()
+
+    def bind(self):
+        self.refresh()
+        self.assertFalse(self.link.confirm("old", 1))
+        self.assertTrue(self.link.confirm(self.link.ticket, 1))
+        self.refresh()
+        self.assertIsNotNone(self.link())
+
+    async def test_pair_restart_change(self):
+        self.bind()
+        self.link.close()
+        self.link = self.f.link()
+        self.addCleanup(self.link.close)
+        self.refresh()
+        self.assertTrue(self.link())
+        self.f.library.account["id"] = "other"
+        self.assertFalse(self.link())
+        self.refresh()
+        self.assertFalse(self.link())
+        self.f.library.account["id"] = "test"
+        self.f.device["id"] = "replacement"
+        self.refresh()
+        self.assertFalse(self.link())
+
+    async def test_reject_ambiguity(self):
+        f = self.f
+        for field, value in [("type", "TV"), ("type", "Smartphone"), ("name", "other"),
+                             ("is_active", False), ("is_restricted", True), ("is_private_session", True)]:
+            self.assertFalse(candidate(dict(devices=[dict(f.device, **{field:value})]), "PC"))
+        for name, active in [("PC", False), ("other", True)]:
+            f.listing["devices"] = [f.device, dict(f.device, id="two", name=name, is_active=active)]
+            self.assertFalse(candidate(f.listing, "PC"))
+
+    async def test_real_uri_and_timeline_required(self):
+        f = self.f
+        device = candidate(f.listing, "PC")[0]
+        for field, value in [("id", "b"*22), ("uri", None), ("is_local", True),
+                             ("duration_ms", 2000), ("type", "episode"), ("name", "lua")]:
+            self.assertFalse(matches(dict(f.state, item=dict(f.item, **{field:value})), f.media, device))
+        for field, value in [("progress_ms", 1), ("is_playing", False), ("currently_playing_type", "ad")]:
+            self.assertFalse(matches(dict(f.state, **{field:value}), f.media, device))
+
+    async def test_pending_generation_and_other_player(self):
+        self.bind()
+        self.assertFalse(self.link.target(replace(self.f.media.state, player="firefox")))
+        self.assertEqual(self.link.target(self.f.media.state)[1], self.f.item["uri"])
+        results = []
+        self.link.verify(self.link(), Gio.Cancellable(), lambda *args: results.append(args))
+        self.f.responses.pop()()
+        self.f.media.target_generation += 1
+        self.f.flush()
+        self.assertFalse(results[0][0])
+        self.assertFalse(self.link())
+
+    async def test_timeout_and_closed(self):
+        self.bind()
+        self.link.expires = 0
+        self.assertFalse(self.link())
+        self.f.media.available = False
+        self.refresh_without_player()
+
+    def refresh_without_player(self):
+        self.link.sync(True)
+        self.assertFalse(self.link.timer)
+        self.assertFalse(self.link())

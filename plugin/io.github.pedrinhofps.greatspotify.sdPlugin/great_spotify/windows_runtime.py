@@ -9,11 +9,40 @@ from .settings import ACTION_PREFIX, read_settings, volume_method, VolumeOptions
 
 
 class MediaSession(HostSession):
-    def __init__(self, manifest, *args, **kwargs):
+    def __init__(self, manifest, *args, identity=None, **kwargs):
+        self.identity = identity
         declared = experimental_manifest(manifest)
         self.routes = Routes(declared, self._dispatch)
         self.options = {}
         super().__init__(declared, *args, **kwargs, on_dial=self._dial)
+        if identity:
+            identity.listeners.add(self._identity_changed)
+
+    def _identity_changed(self):
+        if self.connected:
+            self._queue_library_update()
+            self._queue_playlist_update()
+
+    def _sync_playback(self):
+        super()._sync_playback()
+        self._sync_identity()
+
+    def _sync_identity(self):
+        if self.identity and self.connected:
+            wanted = (self.spotify_inspectors or self.like_previews or any(self._like_bindings())
+                      or any("showLike" in style.flags and self._wide_state(options) is self.media.state
+                             for _, options, style in self._wide_sources())
+                      or any(o.uri for o, _ in self.playlists.targets.values())
+                      or "internal" in self.volume.active)
+            self.identity.sync(bool(wanted))
+
+    def _spotify_command(self, context_id, payload):
+        if self.identity and payload.get("operation") == "confirm-computer":
+            if context_id in self.spotify_inspectors:
+                self.identity.confirm(payload.get("ticket"), payload.get("generation"))
+                self._spotify_status()
+            return
+        super()._spotify_command(context_id, payload)
 
     def receive(self, data):
         super().receive(data)
@@ -29,6 +58,7 @@ class MediaSession(HostSession):
                 if self._volume_action(self.visual_inspectors.get(context, "")):
                     methods.add(method)
             self.volume.select(methods)
+        self._sync_identity()
 
     def bind_dial(self, context, direction, action, raw):
         """Rotas em memória por conexão. Editor e persistência ficam na 8G."""
@@ -71,6 +101,9 @@ class MediaSession(HostSession):
 
     def disconnect(self):
         super().disconnect()
+        if self.identity:
+            self.identity.listeners.discard(self._identity_changed)
+            self.identity.sync(False)
         self.routes.bindings.clear()
         self.options.clear()
         if hasattr(self.volume, "select"):
@@ -81,7 +114,8 @@ class MediaSession(HostSession):
 
 class WindowsRuntime:
     """O transporte reutiliza a descoberta quando troca de conexão."""
-    def __init__(self, media, manifest, memory, *, volume=None, visual=None):
+    def __init__(self, media, manifest, memory, *, volume=None, visual=None, web=None):
+        self.web = web
         self.media = media
         self.volume = volume
         self.visual = visual
@@ -92,4 +126,5 @@ class WindowsRuntime:
     def session(self, send):
         return MediaSession(self.manifest, send, media=self.media, controls=self.controls,
                             volume=self.volume, visual=self.visual, lcd_enabled=self.visual is not None,
-                            artwork=self.artwork, scheduler=AsyncScheduler())
+                            artwork=self.artwork, scheduler=AsyncScheduler(),
+                            **(self.web.services() if self.web else {}))
