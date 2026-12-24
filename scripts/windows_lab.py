@@ -87,7 +87,7 @@ def prepare(base, cache):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "bursts", "read-media", "integrated", "display"])
+    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "bursts", "read-media", "integrated", "display", "visual-bench"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--cache", type=Path)
     args = parser.parse_args()
@@ -123,6 +123,8 @@ def main():
         run(python, ROOT / "scripts/windows_audio_lab.py")
     elif args.task == "synthetic":
         run(python, ROOT / "scripts/windows_synthetic.py")
+    elif args.task == "visual-bench":
+        run(python, ROOT / "scripts/windows_visual_bench.py")
     elif args.task == "display":
         import tempfile
         with tempfile.TemporaryDirectory(dir=base) as temp:

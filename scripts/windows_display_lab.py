@@ -42,6 +42,7 @@ async def until(predicate, seconds=5):
 async def integrated(runtime):
     from windows_synthetic import Fixture
     from great_spotify.now_playing import sample_cover
+    from great_spotify.wide import DEFAULT_STYLE, project
     from great_spotify.visual_assets import decode_image
     from great_spotify.mpris_state import PREFIX
     import cairo
@@ -121,7 +122,6 @@ async def integrated(runtime):
                                 and received["wide"] != old)
 
                     await until(ready)
-                    from great_spotify.wide import DEFAULT_STYLE, project
                     state = player.snapshot
                     art = runtime.artwork.current(state.track.art_url)
                     frame = project(state, DEFAULT_STYLE, time.monotonic(), art)
