@@ -18,7 +18,7 @@ class WindowsVolume:
         self.directory = directory
         self.target_generation = 0
         self.sample = self.memory = self.remembered = None
-        self.loop = self.refresh = self.retry = None
+        self.loop = self.refresh = self.retry = self.guard = None
         self.listeners = set()
 
     @property
@@ -70,6 +70,10 @@ class WindowsVolume:
         if self.loop and not self.retry and not self.refresh:
             self.refresh = self.loop.call_later(.012, self._read)
 
+    def _reconcile(self):
+        self.guard = None
+        self._read()
+
     def _read(self):
         if self.refresh:
             self.refresh.cancel()
@@ -82,6 +86,9 @@ class WindowsVolume:
             self._failed()
         else:
             self._update(sample)
+            # Nem toda transição para inativa é notificada pelo driver.
+            if not self.guard and self.loop:
+                self.guard = self.loop.call_later(15, self._reconcile)
 
     def _save(self):
         if self.memory and self.remembered:
@@ -123,10 +130,10 @@ class WindowsVolume:
 
     def close(self):
         self.loop = None
-        for handle in (self.refresh, self.retry):
+        for handle in (self.refresh, self.retry, self.guard):
             if handle:
                 handle.cancel()
-        self.refresh = self.retry = None
+        self.refresh = self.retry = self.guard = None
         self.native.close()
         self._update(None)
         self.listeners.clear()
@@ -157,7 +164,11 @@ class WindowsVolume:
         if generation != self.target_generation or not self.sample:
             return Result.STALE
         if not isinstance(options, MuteOptions):
-            return self._write("level", stepped(self.level))
+            # 10% chega como 0.10000000149. Reconhecer apenas a representação
+            # float32 exata do ponto inteiro, preservando ajustes fracionários.
+            grid = round(self.level * 100) / 100
+            base = grid if c_float(grid).value == self.level else self.level
+            return self._write("level", stepped(base))
         if self.level and not self.muted:
             return self._write("muted", True)
         value = (options.fixed_volume / 100 if options.mode is RestoreMode.FIXED

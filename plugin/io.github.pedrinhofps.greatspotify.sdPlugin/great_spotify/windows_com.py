@@ -1,5 +1,4 @@
 """ABI COM x64 do mixer. Assinaturas fixas inclusive para float e BOOL."""
-from contextlib import suppress
 import ctypes as c
 from functools import cache
 from uuid import UUID
@@ -151,6 +150,11 @@ class Subscription:
     def close(self):
         if self.receive is not None:
             self.receive = None
-            with suppress(OSError):
+            try:
                 self.source.call(self.slot + 1, (P,), self.ptr)
+            except OSError:
+                # IMMDeviceEnumerator não faz AddRef. Se não foi possível
+                # desinscrever, conservar o receptor inerte evita uso após free.
+                if self.slot == 6:
+                    return
             _release(self.ptr)

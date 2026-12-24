@@ -87,6 +87,13 @@ class Volume(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result, R.AT_LIMIT if start == expected else R.CONFIRMED)
             self.assertAlmostEqual(self.volume.level, expected)
 
+    async def test_exact_zero_from_float32(self):
+        self.native.sample = Sample(KEY, c_float(.1).value, False)
+        self.assertEqual(await self.submit("volumedown", volumeStep=10), R.CONFIRMED)
+        self.assertEqual(self.volume.level, 0)
+        self.assertEqual(await self.submit("mute"), R.CONFIRMED)
+        self.assertEqual(self.volume.level, c_float(.1).value)
+
     async def test_bursts(self):
         for kind in ("volumeup", "volumedown"):
             for n in (1, 3, 10, 50, 100):

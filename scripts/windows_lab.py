@@ -87,7 +87,7 @@ def prepare(base, cache):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "read-media"])
+    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "read-media"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--cache", type=Path)
     args = parser.parse_args()
@@ -117,6 +117,8 @@ def main():
         run(u / "bin/glib-compile-schemas.exe", env["GSETTINGS_SCHEMA_DIR"])
     elif args.task == "test":
         run(python, "-m", "unittest", "discover", "-s", "tests", cwd=ROOT)
+    elif args.task == "audio":
+        run(python, ROOT / "scripts/windows_audio_lab.py")
     elif args.task == "synthetic":
         run(python, ROOT / "scripts/windows_synthetic.py")
     elif args.task == "build":

@@ -86,6 +86,7 @@ class CoreAudio:
         self.notify = None
         self.writes = 0
         self.revision = 0
+        self.reset = False
 
     def start(self, notify):
         self.notify = notify
@@ -95,23 +96,30 @@ class CoreAudio:
     def _device(self, slot, *_):
         if self.notify and slot != 7:  # ignorar metadados de endpoint
             self.revision += 1
+            self.reset = True
             self.notify()
 
     def _created(self, output, ptr):
         # O enumerador pode estar atrasado em relação à criação. Reter até
         # comparar no laço, sem registrar/remover observadores no callback.
         self.revision += 1
+        generation = self.devices
         invoke(ptr, 1)
-        self.pending.append((output, Ref(ptr)))
-        if self.notify:
+        if self.notify and generation is self.devices:
+            self.pending.append((output, Ref(ptr)))
             self.notify()
+        else:
+            invoke(ptr, 2)
 
     def _changed(self, slot, *args):
         if not self.notify or slot not in (5, 7, 8, 9):
             return
         if slot == 5 and args[-1] and c.string_at(args[-1], 16) == bytes(self.context):
             return  # toda escrita própria já exige releitura
-        self.revision += 1
+        if slot == 9:
+            self.reset = True
+        if slot != 5:
+            self.revision += 1
         self.notify()
 
     def _manager(self, output, device):
@@ -163,16 +171,20 @@ class CoreAudio:
             mapping.pop(key)[1].close()
 
     def scan(self):
+        if self.reset:
+            self.reset = False
+            self._prune(self.watches, set())
+            self._prune(self.managers, set())
         found, available = {}, set()
         for output, device in outputs(self.devices):
             available.add(output)
-            manager = self._manager(output, device)
-            for control in sessions(manager):
-                pair = self._candidate(output, control)
-                if pair:
-                    key, state = pair
-                    self._watch(key, control)
-                    found[key] = state
+            if output not in self.managers:
+                # Repetir GetSessionEnumerator no mesmo gerenciador multiplicou
+                # as notificações. Uma lista inicial e depois OnSessionCreated.
+                for control in sessions(self._manager(output, device)):
+                    pair = self._candidate(output, control)
+                    if pair:
+                        self._watch(pair[0], control)
         self._prune(self.managers, available)
         while self.pending:
             output, control = self.pending.pop()
@@ -180,9 +192,16 @@ class CoreAudio:
                 if output in available:
                     with control.query(CONTROL) as current:
                         pair = self._candidate(output, current)
-                        if pair and pair[0] not in found:
+                        if pair:
                             self._watch(pair[0], current)
-                            found[pair[0]] = pair[1]
+        for key, (control, _) in tuple(self.watches.items()):
+            if key.output in available:
+                pair = self._candidate(key.output, control)
+                if pair:
+                    if pair[0].instance != key.instance or pair[0].created != key.created:
+                        raise OSError("Identidade de áudio mudou.")
+                    self._watch(pair[0], control)
+                    found[pair[0]] = pair[1]
         self._prune(self.watches, found.keys())
         key = select(found)
         if key is None:
@@ -193,7 +212,7 @@ class CoreAudio:
     def write(self, expected, field, value):
         # Nunca usar o índice da enumeração, o endpoint padrão ou o foco.
         revision = self.revision
-        if self.scan() != expected:
+        if self.reset or self.scan() != expected:
             return False
         key = expected.target
         control = self.watches[key][0]
