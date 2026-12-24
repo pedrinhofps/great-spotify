@@ -10,7 +10,7 @@ from .services import CommandResult, Completion, Media
 from .mpris_state import SPOTIFY, MediaState
 from .settings import (
     ACTION_PREFIX, MuteOptions, PreviousMode, PreviousOptions, RepeatOptions,
-    RestoreMode, Settings, VolumeOptions,
+    RestoreMode, Settings, VolumeOptions, volume_method,
 )
 from .volume_memory import VolumeMemory
 
@@ -97,8 +97,12 @@ class PlaybackControls:
             if state.player == SPOTIFY:
                 self.memory.write(previous)
 
-    def _provider(self, action):
-        return self.volume if self.volume is not None and action in VOLUME_ACTIONS else self.media
+    def _provider(self, action, settings):
+        if self.volume is None or action not in VOLUME_ACTIONS:
+            return self.media
+        if hasattr(self.volume, "provider"):
+            return self.volume.provider(volume_method(settings))
+        return self.volume
 
     def submit(self, action_id: str, settings: Settings | None, done: Completion, *,
                current: Callable[[], bool] = lambda: True) -> None:
@@ -110,12 +114,12 @@ class PlaybackControls:
             done(CommandResult.SETTINGS)
         elif self._unsubscribe is None:
             done(CommandResult.CANCELLED)
-        elif not self._provider(action).available:
+        elif not self._provider(action, settings).available:
             done(CommandResult.UNAVAILABLE)
         elif len(self._pending) >= MAX_PENDING:
             done(CommandResult.QUEUE_FULL)
         else:
-            self._pending.append(Intent(action, settings, self._provider(action).target_generation,
+            self._pending.append(Intent(action, settings, self._provider(action, settings).target_generation,
                                         self._session, done, current))
             if self.volume is not None and action in VOLUME_ACTIONS:
                 self._defer()
@@ -124,7 +128,13 @@ class PlaybackControls:
 
     def _defer(self):
         if not self._scheduled and not self._working:
-            self._scheduled = asyncio.get_running_loop().call_soon(self._drain)
+            loop = asyncio.get_running_loop()
+            first = self._pending[0]
+            provider = self._provider(first.action, first.settings)
+            if first.action in VOLUME_ACTIONS and hasattr(provider, "submit_batch"):
+                self._scheduled = loop.call_later(.035, self._drain)
+            else:
+                self._scheduled = loop.call_soon(self._drain)
 
     def _drain(self) -> None:
         if self._draining:
@@ -139,8 +149,19 @@ class PlaybackControls:
                     continue
                 batch = [first]
                 options = first.settings.options
+                provider = self._provider(first.action, first.settings)
+                remote = first.action in VOLUME_ACTIONS and hasattr(provider, "submit_batch")
                 if isinstance(options, VolumeOptions):
-                    while self._pending and self._compatible(first, options, self._pending[0]):
+                    while self._pending:
+                        other = self._pending[0]
+                        if remote:
+                            if (not isinstance(other.settings.options, VolumeOptions)
+                                    or other.target != first.target or not other.current()
+                                    or self._provider(other.action, other.settings) is not provider):
+                                break
+                        elif (not self._compatible(first, options, other)
+                              or self._provider(other.action, other.settings) is not provider):
+                            break
                         batch.append(self._pending.popleft())
 
                 self._working = True
@@ -153,13 +174,22 @@ class PlaybackControls:
                         self._working = False
                         self._drain()
 
-                if first.target != self._provider(first.action).target_generation:
+                if first.target != provider.target_generation:
                     finish(CommandResult.STALE)
                 elif first.action in VOLUME_ACTIONS:
                     if self.volume is None:
                         self._volume(batch, finish)
                     else:
-                        finish(self.volume.apply(first.target, options, lambda v: self._stepped(v, batch)))
+                        def stepped(value, intents=batch):
+                            return self._stepped(value, intents)
+
+                        if remote:
+                            def current(intents=batch):
+                                return all(i.session == self._session and i.current() for i in intents)
+
+                            provider.submit_batch(first.target, options, stepped, current, finish)
+                        else:
+                            finish(provider.apply(first.target, options, stepped))
                         if self._pending:
                             self._defer()
                         break

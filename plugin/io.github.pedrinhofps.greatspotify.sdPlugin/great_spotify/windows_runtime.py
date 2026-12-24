@@ -4,7 +4,7 @@ from .controls import PlaybackControls
 from .encoders import Routes, experimental_manifest
 from .runtime import HostSession
 from .scheduling import AsyncScheduler
-from .settings import ACTION_PREFIX, read_settings
+from .settings import ACTION_PREFIX, read_settings, volume_method, VolumeOptions, MuteOptions
 
 
 class MediaSession(HostSession):
@@ -13,6 +13,16 @@ class MediaSession(HostSession):
         self.routes = Routes(declared, self._dispatch)
         self.options = {}
         super().__init__(declared, *args, **kwargs, on_dial=self._dial)
+
+    def receive(self, data):
+        super().receive(data)
+        self._sync_methods()
+
+    def _sync_methods(self):
+        if hasattr(self.volume, "select"):
+            settings = [b.settings for b in self.contexts.values()] + list(self.options.values())
+            self.volume.select({volume_method(s) for s in settings
+                                if s and isinstance(s.options, (VolumeOptions, MuteOptions))})
 
     def bind_dial(self, context, direction, action, raw):
         """Rotas em memória por conexão. Editor e persistência ficam na 8G."""
@@ -23,6 +33,7 @@ class MediaSession(HostSession):
         routes[direction] = action
         self.routes.bind(context, **routes)
         self.options[context, direction] = settings
+        self._sync_methods()
 
     def _dial(self, gesture):
         if gesture.context in self.routes.bindings:
@@ -38,7 +49,8 @@ class MediaSession(HostSession):
         settings = self.options.get((gesture.context, gesture.direction), binding.settings)
 
         def current():
-            return self.contexts.get(gesture.context) is binding
+            return (self.contexts.get(gesture.context) is binding
+                    and self.options.get((gesture.context, gesture.direction), binding.settings) == settings)
 
         def complete(result):
             if current():
@@ -55,6 +67,8 @@ class MediaSession(HostSession):
         super().disconnect()
         self.routes.bindings.clear()
         self.options.clear()
+        if hasattr(self.volume, "select"):
+            self.volume.select(set())
         self.media.cancel_command()
         self.scheduler.close()
 

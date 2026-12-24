@@ -48,18 +48,20 @@ class PreviousOptions:
 class VolumeOptions:
     step: int = 10
     limit: int = 100
+    method: str = ""
 
     def to_host(self) -> dict:
-        return {"volumeStep": self.step, "volumeLimit": self.limit}
+        return {"volumeStep": self.step, "volumeLimit": self.limit, **_method_fields(self.method)}
 
 
 @dataclass(frozen=True)
 class MuteOptions:
     mode: RestoreMode = RestoreMode.MEMORY
     fixed_volume: int = 50
+    method: str = ""
 
     def to_host(self) -> dict:
-        return {"restoreMode": self.mode.value, "restoreVolume": self.fixed_volume}
+        return {"restoreMode": self.mode.value, "restoreVolume": self.fixed_volume, **_method_fields(self.method)}
 
 
 @dataclass(frozen=True)
@@ -130,7 +132,18 @@ def _repeat_order(value: object) -> tuple[Loop, ...]:
     return DEFAULT_REPEAT_ORDER
 
 
+def _method_fields(method):
+    return {"volumeMethod": method} if method else {}
+
+
+def volume_method(settings):
+    return getattr(settings.options, "method", "") or "internal" if settings else "internal"
+
+
 def _action_options(action: str, raw: dict) -> Options | None:
+    method = raw.get("volumeMethod")
+    if method not in ("internal", "mixer"):
+        method = ""
     if action == ACTION_PREFIX + "playlist":
         return PlaylistOptions.read(raw)
     if action == ACTION_PREFIX + WIDE_KIND:
@@ -144,12 +157,12 @@ def _action_options(action: str, raw: dict) -> Options | None:
         default_limit = 100 if action.endswith(".volumeup") else 0
         return VolumeOptions(
             number(raw.get("volumeStep"), 1, 100, 10),
-            number(raw.get("volumeLimit"), 0, 100, default_limit),
+            number(raw.get("volumeLimit"), 0, 100, default_limit), method,
         )
     if action == ACTION_PREFIX + "mute":
         return MuteOptions(
             _mode(raw.get("restoreMode"), RestoreMode.MEMORY),
-            number(raw.get("restoreVolume"), 1, 100, 50),
+            number(raw.get("restoreVolume"), 1, 100, 50), method,
         )
     if action == ACTION_PREFIX + "repeat":
         return RepeatOptions(
