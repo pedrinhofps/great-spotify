@@ -1,6 +1,7 @@
 """Ações individuais de reprodução e fila compartilhada do Spotify local."""
 
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -34,6 +35,7 @@ class Intent:
     target: int
     session: int
     done: Completion
+    current: Callable[[], bool]
 
 
 class PlaybackControls:
@@ -89,7 +91,8 @@ class PlaybackControls:
             if state.player == SPOTIFY:
                 self.memory.write(previous)
 
-    def submit(self, action_id: str, settings: Settings | None, done: Completion) -> None:
+    def submit(self, action_id: str, settings: Settings | None, done: Completion, *,
+               current: Callable[[], bool] = lambda: True) -> None:
         action = action_id.removeprefix(ACTION_PREFIX)
         if action == action_id or action not in ACTIONS:
             return
@@ -103,7 +106,7 @@ class PlaybackControls:
         elif len(self._pending) >= MAX_PENDING:
             done(CommandResult.QUEUE_FULL)
         else:
-            self._pending.append(Intent(action, settings, self.media.target_generation, self._session, done))
+            self._pending.append(Intent(action, settings, self.media.target_generation, self._session, done, current))
             self._drain()
 
     def _drain(self) -> None:
@@ -113,6 +116,9 @@ class PlaybackControls:
         try:
             while self._pending and not self._working:
                 first = self._pending.popleft()
+                if not first.current():
+                    first.done(CommandResult.CANCELLED)
+                    continue
                 batch = [first]
                 options = first.settings.options
                 if isinstance(options, VolumeOptions):
@@ -148,11 +154,11 @@ class PlaybackControls:
     def _compatible(first: Intent, options: VolumeOptions, following: Intent) -> bool:
         other = following.settings.options
         return (first.action == following.action and first.target == following.target
-                and first.session == following.session and isinstance(other, VolumeOptions)
+                and following.current() and first.session == following.session and isinstance(other, VolumeOptions)
                 and options.limit == other.limit)
 
     def _same_session(self, intent: Intent, done: Completion) -> bool:
-        if intent.session != self._session:
+        if intent.session != self._session or not intent.current():
             done(CommandResult.CANCELLED)
         elif intent.target != self.media.target_generation:
             done(CommandResult.STALE)

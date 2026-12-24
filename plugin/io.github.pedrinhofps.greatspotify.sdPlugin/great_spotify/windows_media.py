@@ -6,10 +6,13 @@ from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field, replace
 import time
 
-from .mpris_state import MediaState, Playback, PREFIX, SPOTIFY, select_player
-from .windows_state import EMPTY, Timeline, anchor, application, metadata, playback
+from .mpris_state import Loop, MediaState, Playback, PREFIX, SPOTIFY, select_player, signed_time
+from .services import CommandResult as Result
+from .windows_state import EMPTY, REPEAT, Timeline, anchor, application, metadata, playback
 
 READ_TIMEOUT = 5
+COMMAND_TIMEOUT = 4
+CONFIRM_SECONDS = 1
 RETRY_SECONDS = 5
 MAX_COVER = 4 * 1024 * 1024
 
@@ -353,3 +356,171 @@ class WindowsMedia:
 
     def position_us(self):
         return self.state.position_at(self.clock())
+
+    def property_is_recent(self, name, seconds):
+        return (self.available and name in {"Shuffle", "LoopStatus", "PlaybackStatus"}
+                and self.clock() - self._target.observed < seconds)
+
+    def write_is_declared(self, name):
+        return name in self.state.capabilities.writable
+
+    def set_volume(self, volume, done):
+        done(Result.UNSUPPORTED)
+
+    def reconcile(self, name, done):
+        if name not in {"Shuffle", "LoopStatus", "PlaybackStatus"}:
+            done(Result.UNSUPPORTED)
+        elif not self._target or not self._sample(self._target) or not self.available:
+            done(Result.UNAVAILABLE)
+        elif name != "PlaybackStatus" and not self.write_is_declared(name):
+            done(Result.UNCONFIRMED)
+        else:
+            done(Result.CONFIRMED)
+
+    def play_pause(self, done):
+        self._submit("Toggle", None, done)
+
+    def next(self, done):
+        self._submit("Next", None, done)
+
+    def previous(self, done):
+        self._submit("Previous", None, done)
+
+    def seek(self, offset_us, done):
+        if not signed_time(offset_us):
+            done(Result.INVALID)
+        elif (position := self.position_us()) is None:
+            done(Result.NO_POSITION)
+        else:
+            self.set_position(position + offset_us, done)
+
+    def set_position(self, position_us, done):
+        if not signed_time(position_us) or position_us < 0:
+            done(Result.INVALID)
+        else:
+            self._submit("SetPosition", position_us, done)
+
+    def set_shuffle(self, active, done):
+        if type(active) is not bool:
+            done(Result.INVALID)
+        else:
+            self._submit("Shuffle", active, done)
+
+    def set_loop(self, mode, done):
+        if not isinstance(mode, Loop):
+            done(Result.INVALID)
+        else:
+            self._submit("LoopStatus", mode, done)
+
+    def cancel_command(self):
+        if self._command:
+            self._command.cancel()
+
+    def _submit(self, key, value, done):
+        if not self.available:
+            done(Result.UNAVAILABLE)
+            return
+        if self._command:
+            done(Result.BUSY)
+            return
+        generation = self.target_generation
+        player = self._target
+
+        def finish(task):
+            self._command = None
+            if self._lifetime is None:
+                result = Result.CANCELLED
+            elif generation != self.target_generation:
+                result = Result.STALE
+            elif task.cancelled():
+                result = Result.CANCELLED
+            elif task.exception():
+                result = Result.FAILED
+            else:
+                result = task.result()
+            done(result)
+
+        self._command = self._spawn(self._execute(player, player.track_generation, key, value))
+        self._command.add_done_callback(finish)
+
+    async def _execute(self, player, track, key, value):
+        # Revalidar a lista inclusive se SessionsChanged ainda estiver em trânsito.
+        self._discover(self._manager)
+        if player is not self._target or not self._sample(player) or not self.available:
+            return Result.STALE
+        state = player.snapshot
+        if key == "Toggle":
+            key = "Pause" if state.playback is Playback.PLAYING else "Play"
+        if not state.capabilities.allows(key):
+            return Result.UNSUPPORTED
+        args = ()
+        if key in ("Next", "Previous"):
+            method = "TrySkip" + key + "Async"
+        elif key in ("Play", "Pause"):
+            method = "TryTogglePlayPauseAsync" if state.capabilities.allows("Toggle") else f"Try{key}Async"
+        elif key == "SetPosition":
+            if track != player.track_generation or player.reading:
+                return Result.STALE
+            if (ticks := player.timeline.ticks(value)) is None:
+                return Result.INVALID
+            method, args = "TryChangePlaybackPositionAsync", (ticks,)
+        elif key == "Shuffle":
+            method, args = "TryChangeShuffleActiveAsync", (value,)
+        else:
+            mode = next(number for number, item in REPEAT.items() if item is value)
+            method, args = "TryChangeAutoRepeatModeAsync", (mode,)
+        if key in ("Shuffle", "LoopStatus") and self._matches(player, key, value, state):
+            # Valor fixo já atingido ou mudança externa entre a fila e o despacho.
+            return Result.CONFIRMED
+        try:
+            accepted = await asyncio.wait_for(self.native.command(player.session, method, *args), COMMAND_TIMEOUT)
+            if not accepted:
+                return Result.FAILED
+            return await self._confirm(player, key, value, state, track)
+        except asyncio.TimeoutError:
+            return Result.TIMEOUT
+        except OSError as error:
+            return Result.DENIED if error.errno in (5, -2147024891) else Result.FAILED
+
+    def _matches(self, player, key, value, before):
+        state = player.snapshot
+        if key == "Shuffle":
+            return state.shuffle is value
+        if key == "LoopStatus":
+            return state.loop is value
+        if key in ("Play", "Pause"):
+            return state.playback is (Playback.PLAYING if key == "Play" else Playback.PAUSED)
+        if key == "SetPosition":
+            position = state.position_at(self.clock())
+            return (position is not None and abs(position - value) <= 500_000
+                    and (state.position_anchor != before.position_anchor
+                         or before.position_at(self.clock()) == value))
+        return state.track.identity != before.track.identity and bool(
+            state.track.title or state.track.artist or state.track.album)
+
+    async def _confirm(self, player, key, value, before, track):
+        # Uma resposta True só aceita o pedido. Nunca repetir a escrita.
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + CONFIRM_SECONDS
+        for attempt in range(2):
+            if player is not self._target or not self._sample(player):
+                return Result.STALE
+            if key in ("Next", "Previous") and not player.reading and player.snapshot.track == before.track:
+                self._read(player)
+            while player is self._target:
+                if key == "SetPosition" and player.track_generation != track:
+                    return Result.STALE
+                if self._matches(player, key, value, before) and not (
+                        key in ("Next", "Previous", "SetPosition") and player.reading):
+                    return Result.CONFIRMED
+                player.changed.clear()
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    break
+                try:
+                    await asyncio.wait_for(player.changed.wait(), remaining)
+                except asyncio.TimeoutError:
+                    break
+            if not attempt:
+                deadline = loop.time() + 0.15
+        return Result.UNCONFIRMED

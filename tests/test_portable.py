@@ -32,7 +32,8 @@ assert not {'gi', 'cairo', 'fcntl', 'dbus', 'winrt'} & (sys.modules.keys() - bef
     def test_providers(self):
         self.assertEqual(services.platform("linux").require("media"), "mpris")
         self.assertEqual(services.platform("win32").require("socket"), "websockets")
-        for name in ("media", "volume", "vault", "http"):
+        self.assertEqual(services.platform("win32").require("media"), "gsmtc")
+        for name in ("volume", "vault", "http"):
             with self.assertRaises(services.Unavailable):
                 services.platform("win32").require(name)
         with self.assertRaises(services.Unavailable):

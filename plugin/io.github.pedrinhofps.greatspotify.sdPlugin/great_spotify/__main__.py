@@ -44,7 +44,11 @@ def main(argv: list[str]) -> int:
 
     from .services import Unavailable, platform
     try:
-        platform().require("media")
+        providers = platform()
+        providers.require("media")
+        if providers.name == "win32":
+            # A entrada completa continua bloqueada até a composição dos demais serviços.
+            providers.require("volume")
     except Unavailable as error:
         print(error, file=sys.stderr)
         return 1

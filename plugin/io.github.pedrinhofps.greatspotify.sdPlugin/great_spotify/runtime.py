@@ -385,6 +385,7 @@ class HostSession:
                 self.controls.submit(
                     context.action, settings,
                     lambda result: self._control_result(packet.context, context, result, activation, settings),
+                    current=lambda: self.contexts.get(packet.context) is context,
                 )
             if context.effect is not None:
                 self._update_image(packet.context, context)
