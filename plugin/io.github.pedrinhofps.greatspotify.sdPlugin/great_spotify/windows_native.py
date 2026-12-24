@@ -97,13 +97,21 @@ async def media_runtime():
     # Entrar em MTA antes de importar os módulos que carregam GDK/GI.
     with apartment():
         from .runtime import load_manifest
-        from .volume_memory import VolumeMemory
+        from . import storage
+        from .windows_volume import WindowsVolume
+        from .windows_audio import CoreAudio
+        from .render import VisualEngine
+        from .visual_assets import AssetStore
         from .windows_media import WindowsMedia
         from .windows_runtime import WindowsRuntime
 
         media = WindowsMedia(WinRT())
+        volume = WindowsVolume(CoreAudio(), storage.directory("state"))
         media.start()
         try:
-            yield WindowsRuntime(media, load_manifest(), VolumeMemory.local())
+            volume.start()
+            yield WindowsRuntime(media, load_manifest(), None, volume=volume,
+                                 visual=VisualEngine(AssetStore.local()))
         finally:
+            volume.close()
             await media.aclose()

@@ -16,7 +16,7 @@ from gi.repository import Gio, GLib
 
 from .appearance import ACTION_SYMBOLS, Appearance, number
 from .artwork import Artwork
-from .controls import MODE_PROPERTIES, PlaybackControls
+from .controls import MODE_PROPERTIES, VOLUME_ACTIONS, PlaybackControls
 from .control_visual import (LABELS, VOLUME_KEYS, ControlFrame, ControlVisual, Feedback, control_frame,
                              sample_control, state_index)
 from .like_visual import ERRORS as LIKE_ERRORS, LIKE_DEFAULT, example as like_example, snapshot as like_snapshot
@@ -116,6 +116,7 @@ class ActionContext:
     last_result: CommandResult | None = None
     placement: SquarePlacement | WidePlacement | None = None
     last_frame: bytes | None = None
+    volume_frame: tuple | None = None
     effect: ControlEffect | None = None
     activation: int = 0
     themed: Settings | None = None
@@ -135,6 +136,7 @@ class HostSession:
         *,
         media: Media | None = None,
         controls: PlaybackControls | None = None,
+        volume=None,
         visual: VisualEngine | None = None,
         lcd_enabled: bool = False,
         artwork: Covers | None = None,
@@ -175,6 +177,8 @@ class HostSession:
         if spotify is not None:
             spotify.on_change = self._spotify_changed
         self.controls = controls
+        self.volume = volume
+        self.cancel_volume = None
         self.visual = visual
         self.artwork = artwork if artwork is not None else Artwork()
         self.artwork.on_change = self._artwork_changed
@@ -211,6 +215,8 @@ class HostSession:
             self.controls.open()
         if self.connected and (self.visual is not None or self.library is not None) and self.media is not None:
             self.cancel_visual_updates = self.media.subscribe(self._media_changed)
+            if self.volume is not None:
+                self.cancel_volume = self.volume.subscribe_volume(self._volume_changed)
         return self.connected
 
     def disconnect(self) -> None:
@@ -256,6 +262,9 @@ class HostSession:
         self.artwork.request()
         self._stop_progress()
         self._schedule_effects()
+        if self.cancel_volume is not None:
+            self.cancel_volume()
+            self.cancel_volume = None
         if self.cancel_visual_updates is not None:
             self.cancel_visual_updates()
             self.cancel_visual_updates = None
@@ -274,6 +283,7 @@ class HostSession:
                 for key, binding in tuple(self.contexts.items()):
                     if binding.encoder and binding.encoder.device == packet.device:
                         self.contexts.pop(key)
+                        self._forget_dial(key)
             self._update_device(packet)
             return
 
@@ -348,6 +358,7 @@ class HostSession:
         if packet.event == "willDisappear":
             self.contexts.pop(packet.context)
             if context.encoder:
+                self._forget_dial(packet.context)
                 return
             if context.action == PLAYLIST and self.playlists is not None:
                 self.playlists.forget(packet.context)
@@ -398,6 +409,9 @@ class HostSession:
             elif context.action in INSPECTED_ACTIONS and self.visual is not None and context.settings is not None:
                 if context.settings.visual_compatible:
                     self._visual_request(packet.context, context.action, packet.payload)
+
+    def _forget_dial(self, context_id):
+        """O adaptador pode manter rotas enquanto o contexto existir."""
 
     def _apply_settings(self, context_id, binding, raw, *, from_press=False):
         previous = binding.settings
@@ -871,7 +885,12 @@ class HostSession:
         binding.last_frame = frame
         return self._emit(self.codec.image_message(context_id, frame))
 
+    def _mixer_action(self, action):
+        return self.volume is not None and action.removeprefix(ACTION_PREFIX) in VOLUME_ACTIONS
+
     def _visual_state(self, action: str) -> VisualState:
+        if self._mixer_action(action):
+            return VisualState.READY if self.volume.available else VisualState.UNAVAILABLE
         if action == PLAYLIST:
             return VisualState.READY
         if self.media is None or not self.media.available:
@@ -886,7 +905,7 @@ class HostSession:
             return VisualState.UNSUPPORTED
         return VisualState.READY
 
-    def _update_image(self, context_id: str, binding: ActionContext, *, refresh_position=True) -> None:
+    def _update_image(self, context_id: str, binding: ActionContext, *, refresh_position=True, mixer=False) -> None:
         if (self.visual is None or binding.settings is None or not binding.settings.visual_compatible
                 or not self._lcd_active(context_id, binding)):
             return
@@ -917,6 +936,10 @@ class HostSession:
             step = binding.settings.options.step if isinstance(binding.settings.options, VolumeOptions) else None
             feedback = binding.effect.frame(self.clock(), options) if binding.effect is not None else Feedback()
             status, control, _ = self._control_snapshot(binding.action, options, step, feedback)
+            if self._mixer_action(binding.action):
+                if mixer and binding.volume_frame == (status, control):
+                    return
+                binding.volume_frame = status, control
             frame = self.visual.frame(Surface.LCD, VISUAL_ACTIONS[binding.action], style, status, control=control)
         self.present_lcd(context_id, binding, frame)
 
@@ -926,7 +949,7 @@ class HostSession:
         if status is not VisualState.READY:
             return status, None, status.value
         kind = action.removeprefix(ACTION_PREFIX)
-        state = self.media.state
+        state = self.volume.state if self._mixer_action(action) else self.media.state
         index = state_index(kind, state)
         label = LABELS[kind][index] if index is not None else ""
         return status, control_frame(kind, state, options, step, feedback), label
@@ -938,6 +961,8 @@ class HostSession:
         schedule = False
         _, target = self._like_source()
         for context_id, binding in tuple(self.contexts.items()):
+            if self._mixer_action(binding.action):
+                continue
             if binding.action == LIKE and binding.like_target != target:
                 binding.like_target, binding.effect, binding.library_result = target, None, ""
                 binding.activation += 1
@@ -955,9 +980,18 @@ class HostSession:
             self._schedule_effects()
         self._notify_play_previews()
         self._notify_like_previews()
+        self._control_previews(False)
+
+    def _volume_changed(self):
+        for context_id, binding in tuple(self.contexts.items()):
+            if self._mixer_action(binding.action) and not binding.encoder:
+                self._update_image(context_id, binding, mixer=True)
+        self._control_previews(True)
+
+    def _control_previews(self, mixer):
         for context_id, (options, step, previous) in tuple(self.control_previews.items()):
             action = self.visual_inspectors.get(context_id)
-            if action is None:
+            if action is None or self._mixer_action(action) != mixer:
                 continue
             current = self._control_snapshot(action, options, step)
             if current != previous:

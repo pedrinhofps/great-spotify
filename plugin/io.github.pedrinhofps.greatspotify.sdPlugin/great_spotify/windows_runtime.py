@@ -1,24 +1,74 @@
 """Composição Windows para o transporte assíncrono. Sem abrir hosts ou contas."""
 
 from .controls import PlaybackControls
+from .encoders import Routes, experimental_manifest
 from .runtime import HostSession
 from .scheduling import AsyncScheduler
+from .settings import ACTION_PREFIX, read_settings
 
 
 class MediaSession(HostSession):
+    def __init__(self, manifest, *args, **kwargs):
+        declared = experimental_manifest(manifest)
+        self.routes = Routes(declared, self._dispatch)
+        self.options = {}
+        super().__init__(declared, *args, **kwargs, on_dial=self._dial)
+
+    def bind_dial(self, context, direction, action, raw):
+        """Rotas em memória por conexão. Editor e persistência ficam na 8G."""
+        settings = read_settings(raw, action)
+        if settings is None:
+            raise ValueError("Ajustes de encoder inválidos.")
+        routes = dict(self.routes.bindings.get(context, {}))
+        routes[direction] = action
+        self.routes.bind(context, **routes)
+        self.options[context, direction] = settings
+
+    def _dial(self, gesture):
+        if gesture.context in self.routes.bindings:
+            self.routes(gesture)
+            return
+        # Uma atribuição simples responde só ao gesto da própria ação.
+        kind = gesture.action.removeprefix(ACTION_PREFIX)
+        if {"volumeup": "right", "volumedown": "left", "mute": "press"}.get(kind) == gesture.direction:
+            self._dispatch(gesture.action, gesture)
+
+    def _dispatch(self, action, gesture):
+        binding = self.contexts[gesture.context]
+        settings = self.options.get((gesture.context, gesture.direction), binding.settings)
+
+        def current():
+            return self.contexts.get(gesture.context) is binding
+
+        def complete(result):
+            if current():
+                binding.last_result = result
+
+        for _ in range(gesture.steps):
+            self.controls.submit(action, settings, complete, current=current)
+
+    def _forget_dial(self, context_id):
+        for direction in self.routes.bindings.pop(context_id, {}):
+            self.options.pop((context_id, direction), None)
+
     def disconnect(self):
         super().disconnect()
+        self.routes.bindings.clear()
+        self.options.clear()
         self.media.cancel_command()
         self.scheduler.close()
 
 
 class WindowsRuntime:
     """O transporte reutiliza a descoberta quando troca de conexão."""
-    def __init__(self, media, manifest, memory):
+    def __init__(self, media, manifest, memory, *, volume=None, visual=None):
         self.media = media
+        self.volume = volume
+        self.visual = visual
         self.manifest = manifest
-        self.controls = PlaybackControls(media, memory)
+        self.controls = PlaybackControls(media, memory, volume=volume)
 
     def session(self, send):
         return MediaSession(self.manifest, send, media=self.media, controls=self.controls,
+                            volume=self.volume, visual=self.visual, lcd_enabled=self.visual is not None,
                             scheduler=AsyncScheduler())
