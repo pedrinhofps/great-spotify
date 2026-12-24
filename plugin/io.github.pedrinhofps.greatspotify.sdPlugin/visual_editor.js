@@ -532,6 +532,8 @@ function visualEditor(root, kind, send, changed, restoreBehavior, volumeStep, wi
     const requestStyle = {visual, state: state.value};
     if (wide) requestStyle.wide = wideOptions?.();
     if (playlist) Object.assign(requestStyle, wideOptions?.());
+    const method = document.querySelector("#volume-method-row");
+    if (method && !method.hidden) requestStyle.volumeMethod = document.querySelector("#volume-method").value;
     if (variableVolume) {
       const step = volumeStep?.();
       if (Number.isInteger(step) && step >= 1 && step <= 100) requestStyle.volumeStep = step;

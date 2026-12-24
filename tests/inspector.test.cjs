@@ -16,13 +16,13 @@ const settings = (debugLogging, revision) => ({schemaVersion: 1, debugLogging, r
 const volumeSettings = (debugLogging, revision, volumeStep) =>
   ({schemaVersion: 2, debugLogging, revision, volumeStep, volumeLimit: 100});
 
-function inspector(withVisual = false, withPersonal = false, withSpotify = false, withPlaylist = false) {
+function inspector(withVisual = false, withPersonal = false, withSpotify = false, withPlaylist = false, platform = "Linux") {
   const fields = {
     "#save-status": {textContent: ""},
     "#restore-behavior": {disabled: true},
     "#settings": {dataset: {}},
   };
-  for (const id of ["#previous-options", "#volume-options", "#mute-options", "#threshold-row", "#restore-row",
+  for (const id of ["#volume-method-row", "#volume-method", "#volume-method-hint", "#previous-options", "#volume-options", "#mute-options", "#threshold-row", "#restore-row",
     "#previous-mode", "#restart-threshold", "#volume-step", "#volume-limit", "#volume-limit-label",
     "#restore-mode", "#restore-volume", "#repeat-options", "#repeat-order-row", "#repeat-order", "#repeat-mode"]) {
     fields[id] = {hidden: true, disabled: true, value: "", textContent: ""};
@@ -126,7 +126,7 @@ function inspector(withVisual = false, withPersonal = false, withSpotify = false
 
   const ctx = createContext({
     WebSocket,
-    navigator: {clipboard: {async writeText(value) { clipboard.push(value); }}},
+    navigator: {platform, clipboard: {async writeText(value) { clipboard.push(value); }}},
     btoa: (value) => Buffer.from(value, "binary").toString("base64"),
     document: {querySelector: (selector) => fields[selector], createElement: element},
     window: {
@@ -191,8 +191,8 @@ function online() {
   return openAction("volumeup").ui;
 }
 
-function openAction(kind, context = target) {
-  const ui = inspector();
+function openAction(kind, context = target, platform) {
+  const ui = inspector(false, false, false, false, platform);
   const actionId = "io.github.pedrinhofps.greatspotify." + kind;
   ui.init(JSON.stringify({action: actionId, context}));
   ui.socket.open();
@@ -1493,4 +1493,27 @@ test("Play/Pause mostra cor, fontes e camadas pertinentes e conserva fundo legad
   icon.checked = true;
   icon.oninput();
   assert.deepEqual(ui.options("#visual-layer"), ["symbol", "noMusic"]);
+});
+
+for (const kind of ["volumeup", "volumedown", "mute"]) {
+  test("Windows persiste o método por instância de " + kind, () => {
+    const first = openAction(kind, "primeiro", "Win32");
+    const second = openAction(kind, "segundo", "Win32");
+    for (const instance of [first, second]) instance.settings({});
+    assert.equal(first.ui.field("#volume-method-row").hidden, false);
+    assert.match(first.ui.field("#volume-method-hint").textContent, /Premium/);
+    first.ui.option("#volume-method", "mixer");
+    first.ui.tick(240);
+    const [write] = first.ui.writes();
+    assert.equal(write.volumeMethod, "mixer");
+    assert.equal(second.ui.field("#volume-method").value, "internal");
+    const reopened = openAction(kind, "primeiro", "Windows");
+    reopened.settings(write);
+    assert.match(reopened.ui.field("#volume-method-hint").textContent, /mixer/);
+    assert.equal(reopened.ui.field("#volume-method").value, "mixer");
+    assert.ok(openAction(kind).ui.field("#volume-method-row").hidden);
+  });
+}
+test("Windows não mostra método na ação Anterior", () => {
+  assert.ok(openAction("previous", target, "Win32").ui.field("#volume-method-row").hidden);
 });

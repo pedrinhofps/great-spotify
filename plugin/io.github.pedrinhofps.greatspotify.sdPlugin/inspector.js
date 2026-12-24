@@ -251,6 +251,13 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
     document.querySelector("#behavior-title").textContent = "Player MPRIS";
   }
   const fields = Object.entries(ACTION_FIELDS.get(kind) ?? {});
+  const methodRow = document.querySelector("#volume-method-row");
+  const windowsVolume = ["volumeup", "volumedown", "mute"].includes(kind)
+    && /^Win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
+  if (methodRow) methodRow.hidden = !windowsVolume;
+  if (windowsVolume) {
+    fields.push(["volumeMethod", {id: "#volume-method", initial: "internal", choices: ["internal", "mixer"]}]);
+  }
   const visualGroup = document.querySelector("#visual-options");
   if (visualGroup) visualGroup.hidden = true;
   const visual = VISUAL_KINDS.has(kind) && visualGroup
@@ -301,6 +308,11 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
   }
 
   function updateControls(editable) {
+    if (windowsVolume) {
+      document.querySelector("#volume-method-hint").textContent = inputs.volumeMethod.value === "mixer"
+        ? "Ajusta apenas o Spotify no mixer do Windows. Não exige conexão de conta."
+        : "Requer internet, Spotify Premium, conta conectada e este computador confirmado como destino.";
+    }
     if (restore) restore.disabled = !editable;
     if (restoreAnimation) restoreAnimation.disabled = !editable;
     visual?.enable(editable);
@@ -622,7 +634,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
       scheduleSave(kind === "repeat");
     };
     input.onchange = () => {
-      if (!input.disabled) scheduleSave(true);
+      if (!input.disabled) { updateControls(true); scheduleSave(true); }
     };
   }
 }
