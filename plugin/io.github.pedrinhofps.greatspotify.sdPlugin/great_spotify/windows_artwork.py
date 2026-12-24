@@ -7,13 +7,15 @@ from weakref import WeakValueDictionary
 import cairo
 from gi.repository import GLib
 
+from .spotify_models import spotify_artwork_url
 from .artwork import CACHE_COUNT, CoverCache, decode_cover
 
 
 class WindowsArtwork(CoverCache):
     RETRIES = (0, .35, 1.5, 5)
 
-    def __init__(self, media, *, clear=None):
+    def __init__(self, media, *, clear=None, http=None):
+        self.http = http
         super().__init__()
         self.media = media
         self.clear = clear
@@ -39,10 +41,11 @@ class WindowsArtwork(CoverCache):
     def request(self, url="", additional=()):
         self._primary = url
         wanted = tuple(dict.fromkeys(key for key in (url, *additional)
-                                     if key and key.startswith("gsmtc://")))[:CACHE_COUNT]
+                                     if key and (key.startswith("gsmtc://") or self.http and spotify_artwork_url(key) == key)))[:CACHE_COUNT]
         for key in self._jobs.keys() - set(wanted):
             self._jobs.pop(key).cancel()
-            self.media.release_cover(key)
+            if key.startswith("gsmtc://"):
+                self.media.release_cover(key)
         if not wanted:
             self._pixels.clear()
             if self._cache and self.clear:
@@ -79,7 +82,10 @@ class WindowsArtwork(CoverCache):
             for delay in self.RETRIES:
                 if delay:
                     await asyncio.sleep(delay)
-                data = await self.media.read_cover(key, refresh=bool(delay))
+                remote = key.startswith("https://")
+                if remote and delay:
+                    break
+                data = await self.http.cover(key) if remote else await self.media.read_cover(key, refresh=bool(delay))
                 if data:
                     try:
                         art = await self._decode(data)
@@ -87,7 +93,7 @@ class WindowsArtwork(CoverCache):
                         continue
                     finally:
                         data = None
-                    if self.media.current_cover(key) and self._jobs.get(key) is job:
+                    if (remote or self.media.current_cover(key)) and self._jobs.get(key) is job:
                         self._remember(key, art)
                         if self.on_change:
                             self.on_change()
@@ -100,4 +106,5 @@ class WindowsArtwork(CoverCache):
         finally:
             if self._jobs.get(key) is job:
                 self._jobs.pop(key)
-                self.media.release_cover(key)
+                if key.startswith("gsmtc://"):
+                    self.media.release_cover(key)

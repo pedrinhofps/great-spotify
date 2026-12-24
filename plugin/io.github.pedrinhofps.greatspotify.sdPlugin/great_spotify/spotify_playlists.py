@@ -41,6 +41,7 @@ LABELS = {
     "denied": "Autorização recusada",
     "revoked": "Sessão revogada ou inválida",
     "expired": "Autorização expirada",
+    "premium": "Spotify Premium necessário",
     "forbidden": "Acesso recusado pelo Spotify",
     "vault_failed": "Aguardando a carteira do sistema",
     "loading": "Recuperando a conta Spotify…",
@@ -63,7 +64,7 @@ LABELS = {
 
 def error_state(error):
     return {
-        "not_found": "context_unavailable", "forbidden": "forbidden", "unauthorized": "unauthorized",
+        "premium": "premium", "not_found": "context_unavailable", "forbidden": "forbidden", "unauthorized": "unauthorized",
         "insufficient_scope": "insufficient_scope", "rate_limited": "rate_limited", "quota_exceeded": "quota_exceeded",
         "local": "local", "network": "network", "timeout": "timeout", "unavailable": "service", "invalid_response": "invalid_response",
         "cancelled": "unknown", "stale": "unknown", "busy": "busy", "expired": "expired",
@@ -187,6 +188,7 @@ class SpotifyPlaylists:
     def __init__(self, api, session, memory, *, clock=time.monotonic, later=after_ms, local=None):
         self.api, self.session, self.memory = api, session, memory
         self.local = local
+        self.identity = None
         self.automatic = {}
         self.catalog = SpotifyCatalog(api)
         self.clock, self.later = clock, later
@@ -381,7 +383,7 @@ class SpotifyPlaylists:
                 self._metadata(uri, item)
             if item.cancel is None:
                 due.append(item.due)
-        polling = not self.permission(READ_PLAYER) and any(
+        polling = not self.identity and not self.permission(READ_PLAYER) and any(
             options.uri and context in self._targets_for(options) for context, (options, _) in self.targets.items())
         if polling and self.operation is None:
             if self.poll is None and self.due <= now:
@@ -488,13 +490,17 @@ class SpotifyPlaylists:
         if auth := self.permission(PLAY):
             return auth
         target = self._targets_for(options).get(context)
+        if self.identity:
+            if not self.identity():
+                return "local"
+            target = (self.identity.binding.account, self.identity.state.device)
         if target is None:
             return "auto" if options.device_mode == "auto" else "destination"
         if self.operation and self.working_context == context:
             return "working"
         if self.state_error:
             return self.state_error
-        state = self.state
+        state = self.identity.state if self.identity else self.state
         if state is None or state.device is None:
             return "unknown"
         if state.device.signature != target[1].signature:
@@ -510,6 +516,9 @@ class SpotifyPlaylists:
 
     def start(self, context, options, current, done):
         self.sync_session()
+        if self.identity:
+            from .playlist_options import PlaylistOptions
+            options = PlaylistOptions(uri=options.uri)
         automatic = options.device_mode == "auto"
         targets = self._targets_for(options)
         target = None if automatic else targets.get(context)
@@ -525,6 +534,7 @@ class SpotifyPlaylists:
             done("busy")
             return
 
+        gate = None
         account, device = target or (None, None)
         cancel = self.operation = Gio.Cancellable()
         self.working_context = context
@@ -536,6 +546,8 @@ class SpotifyPlaylists:
         def writable():
             if not alive() or not current() or (not automatic and targets.get(context) != target):
                 return False
+            if self.identity:
+                return True  # A reconciliação após play admite a troca da faixa.
             if automatic:
                 current_local = self.local()
                 return current_local is not None and current_local[0] == local[0]
@@ -586,6 +598,11 @@ class SpotifyPlaylists:
 
             uri = options.uri
             content = self.content(uri)
+            if self.identity and (content and content.available is False or
+                                  self.metadata.get(uri) and self.metadata[uri].error in
+                                  ("context_unavailable", "forbidden")):
+                finish("context_unavailable")
+                return
             if typed_uri(uri, "track"):
                 if content and content.available is False:
                     finish("context_unavailable")
@@ -597,9 +614,9 @@ class SpotifyPlaylists:
                     return
                 body = {"context_uri": uri}
                 # Com Shuffle ativo ou desconhecido, solicite explicitamente o primeiro item.
-                if state.shuffle is not False or state.matches(uri) is True:
+                if self.identity or state.shuffle is not False or state.matches(uri) is True:
                     body["offset"] = {"position": 0}
-            self._execute(options, device, state, body, True, writable, finish, cancel)
+            self._execute(options, device, state, body, True, writable, finish, cancel, gate=gate)
 
         def listed(result):
             nonlocal target, device
@@ -630,7 +647,21 @@ class SpotifyPlaylists:
             self._read_state(checked, cancel)
 
         self.sync()
-        if automatic:
+        if self.identity:
+            binding = self.identity()
+
+            def verified(live, state, _volume, error):
+                nonlocal target, device, gate
+                if not live:
+                    finish(error_state(error))
+                    return
+                gate = live
+                device = state.device
+                target = binding.account, device
+                checked(HttpResult(data=state))
+
+            self.identity.verify(binding, cancel, verified)
+        elif automatic:
             def identified(result):
                 nonlocal account
                 if not alive() or not current():
@@ -655,7 +686,7 @@ class SpotifyPlaylists:
             return "unavailable"
         return "" if state.device.eligible else "restricted"
 
-    def _execute(self, options, device, before, body, playing, writable, finish, cancel):
+    def _execute(self, options, device, before, body, playing, writable, finish, cancel, *, gate=None):
         toggle = body is None
         failures = []
         prefs = []
@@ -720,7 +751,8 @@ class SpotifyPlaylists:
                 read(0)
 
             self.api.request("PUT", "/me/player/" + path, written, scopes=PLAY, cancel=cancel,
-                             query={**query, "device_id": device.identity}, body=data, before_send=writable)
+                             query={**query, "device_id": device.identity}, body=data,
+                             before_send=lambda: writable() and (gate is None or gate()))
 
         def preference(index, state):
             if not writable():

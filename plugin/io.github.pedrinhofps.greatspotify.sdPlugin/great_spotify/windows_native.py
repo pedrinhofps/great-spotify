@@ -94,7 +94,7 @@ class WinRT:
 
 
 @asynccontextmanager
-async def media_runtime(*, api=None, resolve=None):
+async def media_runtime(*, api=None, resolve=None, authenticated=False):
     # Entrar em MTA antes de importar os módulos que carregam GDK/GI.
     with apartment():
         from .runtime import load_manifest
@@ -108,6 +108,11 @@ async def media_runtime(*, api=None, resolve=None):
 
         media = WindowsMedia(WinRT())
         directory = storage.directory("state")
+        web = None
+        if authenticated:
+            from .windows_web import WindowsWeb
+            web = WindowsWeb(media)
+            api, resolve = web.api, web.identity
 
         def mixer():
             from .windows_audio import CoreAudio
@@ -120,8 +125,10 @@ async def media_runtime(*, api=None, resolve=None):
         volume = VolumeMethods(mixer, internal if api and resolve else None)
         media.start()
         try:
-            yield WindowsRuntime(media, load_manifest(), None, volume=volume,
+            yield WindowsRuntime(media, load_manifest(), None, volume=volume, web=web,
                                  visual=VisualEngine(AssetStore.local()))
         finally:
             volume.close()
+            if web:
+                await web.aclose()
             await media.aclose()

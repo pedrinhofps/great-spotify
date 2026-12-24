@@ -24,6 +24,7 @@ class WindowsWeb:
         self.playlists = SpotifyPlaylists(self.api, self.session, PlaylistMemory.local(),
                                          later=lambda ms, fn: self.later(ms / 1000, fn),
                                          local=self.identity.local)
+        self.playlists.identity = self.identity
         self.session.initialize()
 
     def later(self, seconds, callback):
