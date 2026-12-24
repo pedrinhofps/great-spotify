@@ -62,7 +62,7 @@ class Server:
             if self.pause:
                 event, self.pause = self.pause, None
                 await event.wait()
-            writer.write(f"HTTP/1.1 {status} Test\r\nRetry-After: 20\r\nConnection: close\r\n\r\n".encode()
+            writer.write(f"HTTP/1.1 {status} Test\r\nContent-Type: application/json\r\nRetry-After: 20\r\nConnection: close\r\n\r\n".encode()
                          + (json.dumps(body).encode() if status != 204 else b""))
             await writer.drain()
         finally:

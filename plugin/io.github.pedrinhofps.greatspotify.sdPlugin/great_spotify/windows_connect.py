@@ -33,6 +33,7 @@ class ConnectVolume:
     def __init__(self, api, media, resolve, directory):
         self.api, self.media, self.resolve = api, media, resolve
         self.directory = directory
+        self.identity = resolve if hasattr(resolve, "verify") else None
         self.target_generation = 0
         self.binding = self.percent = self.desired = None
         self.listeners = set()
@@ -67,7 +68,18 @@ class ConnectVolume:
 
     def start(self):
         self.unsubscribe = self.media.subscribe(self._changed)
-        self._schedule(0)
+        if self.identity:
+            self.identity.listeners.add(self._from_identity)
+            self._from_identity()
+        else:
+            self._schedule(0)
+
+    def _from_identity(self):
+        b = self._local()
+        if not b or self.identity.level is None:
+            self._publish(None, None)
+        elif not self.task:
+            self._publish(b, self.identity.level, external=True)
 
     def _changed(self, *_):
         if self.binding != self._local():
@@ -78,7 +90,7 @@ class ConnectVolume:
     def _schedule(self, seconds=15):
         if self.poll:
             self.poll.cancel()
-        if self.unsubscribe:
+        if self.unsubscribe and not self.identity:
             delay = max(seconds, self.blocked_until - time.monotonic())
             self.poll = asyncio.get_running_loop().call_later(delay, self._refresh)
 
@@ -89,6 +101,8 @@ class ConnectVolume:
             self.task = asyncio.create_task(self._run(None, None, None, lambda: True, None))
 
     def close(self):
+        if self.identity:
+            self.identity.listeners.discard(self._from_identity)
         if self.unsubscribe:
             self.unsubscribe()
             self.unsubscribe = None
@@ -173,6 +187,35 @@ class ConnectVolume:
             raise Rejected(Result.STALE)
         return volume
 
+    async def _verified(self, binding):
+        from gi.repository import Gio
+        cancel = Gio.Cancellable()
+        ready = asyncio.get_running_loop().create_future()
+
+        def received(live, state, level, error):
+            if not ready.done():
+                ready.set_result((live, state, level, error))
+
+        self.identity.verify(binding, cancel, received)
+        try:
+            live, state, level, error = await asyncio.wait_for(ready, 4)
+        except (asyncio.CancelledError, TimeoutError):
+            cancel.cancel()
+            raise
+        if not live or level is None:
+            raise Rejected(Result.BUSY if error == "rate_limited" else Result.UNAVAILABLE)
+        return live, state.device, level
+
+    async def _confirm(self, binding, device, guard):
+        # A leitura de estado já devolve o dispositivo completo. Nunca reutilizar
+        # esta resposta no lugar da listagem obrigatória antes da próxima escrita.
+        from .windows_identity import matches
+        raw = await self._request("", guard)
+        state = matches(raw, self.media, device)
+        if (not state or state.track != binding.track or state.volume is None or state.volume > 100):
+            raise Rejected(Result.UNCONFIRMED)
+        return state.volume
+
     def batch_delay(self):
         # Primeira janela curta. Durante a rajada, limitar também a cadência.
         return max(.035, self.next_batch - time.monotonic())
@@ -215,7 +258,13 @@ class ConnectVolume:
 
             if not binding or time.monotonic() < self.blocked_until:
                 raise Rejected(Result.UNAVAILABLE)
-            before = await self._read(binding, guard)
+            live = lambda: True
+            if self.identity:
+                live, device, before = await self._verified(binding)
+                if not guard() or not live():
+                    raise Rejected(Result.STALE)
+            else:
+                before = await self._read(binding, guard)
             changed = before != self.percent or binding != self.binding
             self._publish(binding, before, external=changed)
             if generation is None:
@@ -241,9 +290,15 @@ class ConnectVolume:
                 return
             self.desired = wanted
             deadline = time.monotonic() + 2
-            await self._request("/volume", lambda: guard() and time.monotonic() < deadline,
+            if self.identity:
+                self.identity.defer_poll()
+            await self._request("/volume", lambda: live() and guard() and time.monotonic() < deadline,
                                 dict(device_id=binding.device[0], volume_percent=wanted))
-            confirmed = await self._read(binding, guard)
+            if self.identity:
+                confirmed = await self._confirm(binding, device, guard)
+                self.identity.level = confirmed
+            else:
+                confirmed = await self._read(binding, guard)
             self._publish(binding, confirmed, external=confirmed != wanted)
             outcome = Result.CONFIRMED if confirmed == wanted else Result.UNCONFIRMED
         except (Rejected, TimeoutError, OSError, asyncio.CancelledError) as error:

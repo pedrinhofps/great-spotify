@@ -231,12 +231,22 @@ class LocalIdentity:
             if current != binding or not live():
                 done(None, None, None, error or "local")
             else:
+                self.expires = self.clock() + VALID
                 done(live, state, level, "")
 
         if live():
             self._probe(cancel, received, writing=True)
         else:
             done(None, None, None, "local")
+
+    def defer_poll(self):
+        if self.pending:
+            self.pending.cancel()
+            self.pending = None
+        if self.timer:
+            self.timer.cancel()
+        delay = min(POLL, max(.1, self.expires - self.clock() - 4))
+        self.timer = asyncio.get_running_loop().call_later(delay, self._refresh)
 
     def close(self):
         self.listeners.clear()
