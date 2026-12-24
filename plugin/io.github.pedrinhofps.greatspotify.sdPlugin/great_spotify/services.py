@@ -70,6 +70,16 @@ class Volume(Protocol):
     def set_volume(self, volume: float, done: Completion) -> None: ...
 
 
+class SessionVolume(Volume, Protocol):
+    """Opcional. No mixer, nível e mudo da mesma sessão são independentes."""
+    muted: bool | None
+    level: float | None
+    target_generation: int
+
+    def set_muted(self, muted: bool, done: Completion) -> None: ...
+    def subscribe_volume(self, receive: Callable[[], None]) -> Callable[[], None]: ...
+
+
 class Media(Volume, Protocol):
     state: MediaState
     available: bool

@@ -38,6 +38,17 @@ assert not {'gi', 'cairo', 'fcntl', 'dbus', 'winrt'} & (sys.modules.keys() - bef
         with self.assertRaises(services.Unavailable):
             services.platform("other")
 
+    def test_incomplete_entry_is_not_ready(self):
+        import io
+        from contextlib import redirect_stderr
+        from great_spotify import __main__ as entry
+        with (patch.object(services, "platform", return_value=services.Platform("win32")),
+              patch.object(entry, "missing_dependencies") as linux_check,
+              redirect_stderr(io.StringIO()) as error):
+            self.assertEqual(entry.main(["--diagnostico"]), 1)
+            self.assertIn("media", error.getvalue())
+            linux_check.assert_not_called()
+
     def test_capabilities(self):
         self.assertFalse(Capabilities().allows("Volume"))
         self.assertEqual(CommandResult.UNAVAILABLE.value, "Spotify indisponível.")

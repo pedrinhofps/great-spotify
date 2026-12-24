@@ -1,11 +1,17 @@
 """Auxiliares do teste de seleção de teclas."""
 
+import sys
 import time
 
-import gi
+from gi.repository import GLib
 
-gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi, GLib
+if sys.platform == "linux":
+    import gi
+    gi.require_version("Atspi", "2.0")
+    from gi.repository import Atspi
+else:
+    # Estes testes substituem a navegação do editor e o objeto Atspi.
+    Atspi = None
 
 
 class Blocked(RuntimeError):

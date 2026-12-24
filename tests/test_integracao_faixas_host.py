@@ -5,9 +5,6 @@ import sys
 import unittest
 from unittest.mock import Mock, patch
 
-if sys.platform != "linux":
-    raise unittest.SkipTest("Executor de integração Linux com AT-SPI e MPRIS.")
-
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "tests/helpers"), *sys.path]):
     import integracao_faixas_host as runner
 

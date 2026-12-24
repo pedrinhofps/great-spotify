@@ -42,6 +42,13 @@ def main(argv: list[str]) -> int:
         print(f"Argumentos do host inválidos. {USAGE}", file=sys.stderr)
         return 2
 
+    from .services import Unavailable, platform
+    try:
+        platform().require("media")
+    except Unavailable as error:
+        print(error, file=sys.stderr)
+        return 1
+
     missing = missing_dependencies()
     if missing:
         print("Dependências ausentes ou incompatíveis. " + ", ".join(missing), file=sys.stderr)
@@ -49,13 +56,6 @@ def main(argv: list[str]) -> int:
     if diagnostic:
         print("Dependências do Great Spotify disponíveis.")
         return 0
-
-    from .services import Unavailable, platform
-    try:
-        platform().require("media")
-    except Unavailable as error:
-        print(error, file=sys.stderr)
-        return 1
 
     from gi.repository import GLib
 
