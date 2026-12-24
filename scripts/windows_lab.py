@@ -8,11 +8,22 @@ import os
 import shutil
 import subprocess
 import sys
+from zipfile import ZipFile
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = next((ROOT / "plugin").glob("*.sdPlugin"))
 LOCK = json.loads(Path(__file__).with_name("windows_packages.json").read_text("utf8"))
+
+
+# Projeções Python puro. Não carregar extensões para a ABI do CPython MSVC.
+WINRT = {
+    "win32more_core-0.8.7": "7420eeb98bcd99a67943c046a24d02accf19a3241571ce691108adc4676ca7d7",
+    "win32more_microsoft_windows_sdk_contracts-0.8.10.0.28000.2957":
+        "49abca4a17d29d8c5f4cefc37eca62d4af35a0e18e9566901cad05cdf398e2e9",
+    "win32more_microsoft_windows_sdk_win32metadata-0.8.71.0.45":
+        "bae813841fdd462feec65b76d971720b43b2022c0f806d1e4e228acbe8b3394b",
+}
 
 
 def prepare(base, cache):
@@ -42,6 +53,21 @@ def prepare(base, cache):
         for archive in workers.map(fetch, packages):
             subprocess.run([system / "tar.exe", "-xf", archive, "--exclude=*.a", "--exclude=*.h",
                             "--exclude=*.pyc", "--exclude=*.mo", "ucrt64/"], cwd=base, check=True)
+    for package, digest in WINRT.items():
+        name = package + "-py2.py3-none-any.whl"
+        project, version = package.split("-")
+        url = f"https://pypi.org/pypi/{project}/{version}/json"
+        if cache and (cache / name).is_file():
+            wheel = cache / name
+        else:
+            import urllib.request
+            with urllib.request.urlopen(url, timeout=30) as response:
+                files = json.load(response)["urls"]
+            wheel = fetch((name, digest, next(f["url"] for f in files if f["filename"] == name)))
+        if hashlib.sha256(wheel.read_bytes()).hexdigest() != digest:
+            raise ValueError("SHA-256 incorreto em " + name)
+        with ZipFile(wheel) as archive:
+            archive.extractall(base / "deps")
     u = base / "ucrt64"
     for family in ("Sans", "Serif"):
         for suffix in ("", "-Bold"):
@@ -75,7 +101,7 @@ def main():
     env.update(PATH=f"{u / 'bin'};{system}", TEMP=str(base), TMP=str(base), HOME=str(base),
                LOCALAPPDATA=str(base / "local"), APPDATA=str(base / "app"), USERPROFILE=str(base),
                PYTHONNOUSERSITE="1", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
-               PYTHONPATH=f"{BUNDLE};{ROOT};{ROOT / 'tests'}", PANGOCAIRO_BACKEND="fc",
+               PYTHONPATH=f"{base / 'deps'};{BUNDLE};{ROOT};{ROOT / 'tests'}", PANGOCAIRO_BACKEND="fc",
                FONTCONFIG_FILE=str(base / "fonts.conf"), GI_TYPELIB_PATH=str(u / "lib/girepository-1.0"),
                GDK_PIXBUF_MODULE_FILE=str(u / "lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"),
                GSETTINGS_SCHEMA_DIR=str(u / "share/glib-2.0/schemas"), GSETTINGS_BACKEND="memory",
