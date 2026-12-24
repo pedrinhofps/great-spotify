@@ -11,7 +11,7 @@ from gi.repository import Gio, GLib
 from .spotify_credentials import ConnectionConfig, ConnectionFile, REFRESH_LIFETIME, SCOPES, SecretVault, Tokens, client_id
 from .spotify_models import ACCOUNTS, API
 from .services import Http, Vault
-from .spotify_pkce import Authorization, REDIRECT_URI
+from .spotify_oauth import REDIRECT_URI
 
 STATUS = {
     "loading": "Verificando a conta Spotify…",
@@ -43,6 +43,7 @@ STATUS = {
     "invalid_request": "O Spotify recusou a solicitação. Confira o Client ID e a URI no painel.",
     "unauthorized": "Sessão inválida ou revogada. Conecte novamente.",
     "insufficient_scope": "O Spotify não concedeu todas as permissões solicitadas.",
+    "premium": "Spotify Premium necessário.",
     "forbidden": "Acesso insuficiente. Confira as permissões, a conta e o modo de acesso no Spotify.",
     "rate_limited": "O Spotify limitou as solicitações. Tente mais tarde.",
     "quota_exceeded": "A cota da Web API do Spotify foi esgotada. Tente mais tarde.",
@@ -55,8 +56,12 @@ STATUS = {
 
 
 class SpotifySession:
-    def __init__(self, http: Http, config=None, vault: Vault | None = None, authorize=Authorization, clock=time.time,
-                 monotonic=time.monotonic):
+    def __init__(self, http: Http, config=None, vault: Vault | None = None, authorize=None, clock=time.time,
+                 monotonic=time.monotonic, *, scheduler=GLib):
+        if authorize is None:
+            from .spotify_pkce import Authorization
+            authorize = Authorization
+        self.scheduler = scheduler
         self.http = http
         self.file = config if config is not None else ConnectionFile()
         slot = sha256(str(self.file.path.resolve()).encode()).hexdigest()
@@ -112,6 +117,8 @@ class SpotifySession:
                 return
             if not ok:
                 self.busy = False
+                if getattr(self.file, "retry_load", False):
+                    self._retry_wallet(self._retry_configuration)
                 self._state("config_failed")
                 return
             self.config = config
@@ -148,6 +155,11 @@ class SpotifySession:
 
         self.file.dispatch(self.file.load, configured)
 
+    def _retry_configuration(self):
+        if self.tokens is None and not self.config.client_id:
+            self.initialized = False
+            self.initialize()
+
     def _restore_again(self):
         if self.config.restore and self.tokens is None:
             self.initialized = False
@@ -155,7 +167,7 @@ class SpotifySession:
 
     def _retry_wallet(self, callback):
         if self.restore_timer is not None:
-            GLib.source_remove(self.restore_timer)
+            self.scheduler.source_remove(self.restore_timer)
         def retry():
             self.restore_timer = None
             if self.busy or self.pending or self.exchange or self.renewal:
@@ -164,7 +176,7 @@ class SpotifySession:
                 callback()
             return GLib.SOURCE_REMOVE
 
-        self.restore_timer = GLib.timeout_add_seconds(self.restore_delay, retry)
+        self.restore_timer = self.scheduler.timeout_add(self.restore_delay * 1000, retry)
         self.restore_delay = min(60, self.restore_delay * 2)
 
     def _configure(self, identifier, done, *, restore=False, cleanup=False):
@@ -211,7 +223,9 @@ class SpotifySession:
         self._configure(identifier, configured, cleanup=old_secret)
 
     def connect(self, value, scopes=frozenset(), *, account=None):
-        if self.state in ("vault_failed", "vault_invalid") and self.config.restore:
+        if (self.state in ("vault_failed", "vault_invalid") and self.config.restore
+                or self.state == "config_failed" and getattr(self.file, "retry_load", False)):
+            self.on_change()
             return
         if self.closed or self.pending is not None or self.exchange is not None or self.renewal is not None:
             return
@@ -257,7 +271,7 @@ class SpotifySession:
                 self.exchange = None
                 self._state("insufficient_scope")
                 return
-            if account is not None:
+            if account is not None or getattr(self.file, "verify_profile", False):
                 def verified(profile):
                     if self.exchange is not cancel or self.closed:
                         return
@@ -265,10 +279,10 @@ class SpotifySession:
                     if profile.error or not isinstance(data, dict) or data.get("type") != "user" or not data.get("account_id"):
                         self.exchange = None
                         self._state("account_unverified")
-                    elif data["account_id"] != account:
+                    elif account is not None and data["account_id"] != account:
                         self.exchange = None
                         self._state("account_mismatch")
-                    elif self.saved and self.config.restore and not self.config.cleanup:
+                    elif account is not None and self.saved and self.config.restore and not self.config.cleanup:
                         store_upgrade(tokens)
                     else:
                         accepted(tokens)
@@ -429,7 +443,7 @@ class SpotifySession:
 
     def _invalidate(self):
         if self.restore_timer is not None:
-            GLib.source_remove(self.restore_timer)
+            self.scheduler.source_remove(self.restore_timer)
             self.restore_timer = None
         self.cancel()
         self.tokens, self.saved, self.rejected_access = None, False, None

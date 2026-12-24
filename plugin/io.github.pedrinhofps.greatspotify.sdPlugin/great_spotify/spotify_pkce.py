@@ -1,52 +1,10 @@
 """Autorização OAuth pelo navegador, com callback de uso único no loopback."""
 
-from base64 import b64encode, urlsafe_b64encode
-from hashlib import sha256
-from hmac import compare_digest
-import re
 import secrets
-from urllib.parse import parse_qs, urlencode
-
-
 from .spotify_http import ACCOUNTS
 from gi.repository import Gio, GLib, Soup
-
-LOOPBACK = "127.0.0.1"
-PORT = 8765
-CALLBACK = "/callback"
-REDIRECT_URI = f"http://{LOOPBACK}:{PORT}{CALLBACK}"
-AUTHORIZATION_SECONDS = 180
-SAFE_PARAMETER = re.compile(r"[\x21-\x7e]{1,2048}")
-RESPONSE_FIELDS = frozenset({"state", "code", "error", "error_description", "error_uri"})
-CALLBACK_SCRIPT = "history.replaceState(null,'','/callback');"
-SCRIPT_HASH = b64encode(sha256(CALLBACK_SCRIPT.encode()).digest()).decode()
-
-
-def challenge(verifier):
-    return urlsafe_b64encode(sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
-
-
-def callback_values(query, state):
-    if not query or len(query) > 4096 or re.search(r"%(?![0-9a-fA-F]{2})", query):
-        return None
-    try:
-        fields = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=8,
-                          errors="strict")
-    except (ValueError, UnicodeError):
-        return None
-    if any(len(values) != 1 for values in fields.values()) or any(
-            key in fields and not SAFE_PARAMETER.fullmatch(fields[key][0]) for key in ("code", "state", "error")):
-        return None
-    candidate = fields.get("state", [""])[0]
-    if not compare_digest(candidate, state):
-        return None
-    # Extensões OAuth não participam da troca do código.
-    known = fields.keys() & RESPONSE_FIELDS
-    if known == {"state", "code"}:
-        return "code", fields["code"][0]
-    if "error" in known and "code" not in known:
-        return "error", "denied" if fields["error"][0] == "access_denied" else "authorization_failed"
-    return None
+from .spotify_oauth import (AUTHORIZATION_SECONDS, CALLBACK, CALLBACK_SCRIPT, LOOPBACK, PORT,
+                            REDIRECT_URI, SCRIPT_HASH, authorization_url, callback_values, challenge)
 
 
 class Authorization:
@@ -82,13 +40,9 @@ class Authorization:
         server.connect("request-aborted", self._response_done)
         self.deadline = GLib.get_monotonic_time() + self.timeout * GLib.USEC_PER_SEC
         self.source = GLib.timeout_add(self.timeout * 1000, self._expired)
-        query = {"response_type": "code", "client_id": self.client_id,
-                 "redirect_uri": self.redirect_uri, "state": self.state,
-                 "code_challenge_method": "S256", "code_challenge": challenge(self.verifier)}
-        if self.scopes:
-            query["scope"] = " ".join(sorted(self.scopes))
+        url = authorization_url(self.client_id, self.redirect_uri, self.scopes, self.state, self.verifier)
         try:
-            self.browser(ACCOUNTS + "/authorize?" + urlencode(query), None,
+            self.browser(url, None,
                          self.browser_cancel, self._browser_result)
         except (GLib.Error, OSError):
             self.cancel("browser_failed")
