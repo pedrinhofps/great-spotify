@@ -17,7 +17,8 @@ LOCK = json.loads(Path(__file__).with_name("windows_packages.json").read_text("u
 
 
 # Projeções Python puro. Não carregar extensões para a ABI do CPython MSVC.
-WINRT = {
+WHEELS = {
+    "h11-0.16.0": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
     "win32more_core-0.8.7": "7420eeb98bcd99a67943c046a24d02accf19a3241571ce691108adc4676ca7d7",
     "win32more_microsoft_windows_sdk_contracts-0.8.10.0.28000.2957":
         "49abca4a17d29d8c5f4cefc37eca62d4af35a0e18e9566901cad05cdf398e2e9",
@@ -53,8 +54,8 @@ def prepare(base, cache):
         for archive in workers.map(fetch, packages):
             subprocess.run([system / "tar.exe", "-xf", archive, "--exclude=*.a", "--exclude=*.h",
                             "--exclude=*.pyc", "--exclude=*.mo", "ucrt64/"], cwd=base, check=True)
-    for package, digest in WINRT.items():
-        name = package + "-py2.py3-none-any.whl"
+    for package, digest in WHEELS.items():
+        name = package + ("-py3-none-any.whl" if package.startswith("h11-") else "-py2.py3-none-any.whl")
         project, version = package.split("-")
         url = f"https://pypi.org/pypi/{project}/{version}/json"
         if cache and (cache / name).is_file():
@@ -93,7 +94,7 @@ def main():
     args = parser.parse_args()
     base = args.folder.resolve()
     if args.task == "prepare":
-        prepare(base, args.cache)
+        prepare(base, args.cache.resolve() if args.cache else None)
     u = base / "ucrt64"
     python = u / "bin/python.exe"
     system = Path(os.environ["SystemRoot"]) / "System32"

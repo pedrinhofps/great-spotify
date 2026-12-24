@@ -187,8 +187,16 @@ class SpotifyApi:
             if max(self.limited_until, self.quota_until) > self.clock():
                 self._attempt(request, rejected)
                 return
+            options = {}
+            if request.method != "GET" and getattr(self.http, "dispatch_guard", False):
+                def live():
+                    return (request in self.active and request.generation == self.session.generation
+                            and any(not c.is_cancelled() for c, _, _ in request.listeners.values())
+                            and max(self.limited_until, self.quota_until) <= self.clock()
+                            and (not request.before_send or request.before_send()))
+                options["before_send"] = live
             self.http.request(request.method, request.url, lambda result: self._received(request, token, result),
-                              cancel=request.cancel, body=request.body, access_token=token)
+                              cancel=request.cancel, body=request.body, access_token=token, **options)
         self.session.access(request.scopes, ready, rejected=rejected)
 
     def _received(self, request, token, result):

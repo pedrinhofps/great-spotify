@@ -49,6 +49,7 @@ PACKAGE_FILES = (
     "great_spotify/spotify_library.py",
     "great_spotify/spotify_credentials.py",
     "great_spotify/spotify_http.py",
+    "great_spotify/spotify_response.py",
     "great_spotify/spotify_pkce.py",
     "great_spotify/spotify_session.py",
     "great_spotify/transport.py",
