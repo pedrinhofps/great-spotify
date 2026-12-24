@@ -100,6 +100,7 @@ class Mutation:
 
 class SpotifyLibrary:
     def __init__(self, api, session, schedule, clock=time.monotonic):
+        self.identity = None
         self.api, self.session, self.schedule, self.clock = api, session, schedule, clock
         self.on_change = lambda: None
         self.session.on_session_change = self.invalidate
@@ -286,6 +287,7 @@ class SpotifyLibrary:
         _, uri = target
         if uri in self.operations:
             return
+        binding = self.identity() if self.identity else None
         operation = self.operations[uri] = Mutation(self.session.generation, done)
 
         def active():
@@ -334,9 +336,23 @@ class SpotifyLibrary:
 
                 self._contains(uri, reconciled)
 
-            self.api.request("PUT" if desired else "DELETE", "/me/library", written,
-                             query={"uris": uri}, scopes=TOGGLE,
-                             before_send=lambda: active() and self.confirmed and still_current())
+            def dispatch(live, _state=None, _volume=None, error=""):
+                if not active():
+                    return
+                if not live or not self.confirmed or not still_current():
+                    finish("cancelled" if error in ("", "local") else library_error(error))
+                    return
+                self.api.request("PUT" if desired else "DELETE", "/me/library", written,
+                                 query={"uris": uri}, scopes=TOGGLE,
+                                 before_send=lambda: live() and active() and self.confirmed and still_current())
+
+            if self.identity:
+                if not binding or (binding.owner, binding.track) != target:
+                    finish("cancelled")
+                    return
+                self.identity.verify(binding, Gio.Cancellable(), dispatch)
+            else:
+                dispatch(lambda: True)
 
         self.on_change()
         # A leitura em curso, se houver, é deduplicada pelo cliente compartilhado.

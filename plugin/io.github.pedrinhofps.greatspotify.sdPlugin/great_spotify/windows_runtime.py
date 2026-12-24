@@ -27,6 +27,13 @@ class MediaSession(HostSession):
         super()._sync_playback()
         self._sync_identity()
 
+    def _library_target(self, state):
+        if not self.identity:
+            return super()._library_target(state)
+        if target := self.identity.target(state):
+            return "loading", target
+        return ("unavailable" if not self.media.available else "unsupported"), None
+
     def _sync_identity(self):
         if self.identity and self.connected:
             wanted = (self.spotify_inspectors or self.like_previews or any(self._like_bindings())

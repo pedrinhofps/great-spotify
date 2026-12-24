@@ -1023,9 +1023,12 @@ class HostSession:
                 if not self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"visualStateChanged": True})):
                     break
 
+    def _library_target(self, state):
+        return target_for(self.media, state)
+
     def _like_source(self):
         state = self.media.state if self.media is not None else MediaState()
-        return target_for(self.media, state)
+        return self._library_target(state)
 
     def _like_snapshot(self, style, options, feedback=Feedback()):
         state = self.media.state if self.media is not None else MediaState()
@@ -1154,7 +1157,7 @@ class HostSession:
             motion.position_time = now
         liked = None
         if self.library is not None and "showLike" in style.flags:
-            _, target = target_for(self.media, state)
+            _, target = self._library_target(state)
             if target:
                 liked = self.library.state_for(target)
         frame = project(state, style, motion.position_time, cover, liked=liked)
@@ -1207,7 +1210,7 @@ class HostSession:
         if self.library is not None:
             _, target = self._like_source()
             targets = {target} if self.like_previews or any(self._like_bindings()) else set()
-            targets.update(target_for(media, self._wide_state(options))[1]
+            targets.update(self._library_target(self._wide_state(options))[1]
                            for _, options, style in wide if "showLike" in style.flags)
             self.library.set_targets(targets)
         urls = []
