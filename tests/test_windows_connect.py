@@ -29,6 +29,7 @@ class Server:
                            volume_percent=40)
         self.player = dict(item=dict(uri=URI), is_playing=True, progress_ms=5000)
         self.extra = []
+        self.tasks = set()
         self.requests = []
         self.writes = []
         self.errors = []
@@ -84,7 +85,9 @@ class Server:
                                     20 if status == 429 else None, status=status))
             finally:
                 writer.close()
-        asyncio.create_task(send())
+        task = asyncio.create_task(send())
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
 
 
 class Session:
@@ -144,6 +147,8 @@ class Connect(unittest.IsolatedAsyncioTestCase):
         self.api.close()
         self.http.close()
         await self.http.wait_closed()
+        if self.server.tasks:
+            await asyncio.gather(*self.server.tasks)
         await asyncio.sleep(.01)
         self.scheduler.close()
 
@@ -261,3 +266,100 @@ class Connect(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.press(), R.CONFIRMED)
         self.assertEqual(len(self.server.requests), 7)
         self.assertEqual(len(self.server.writes), 1)
+
+    async def test_pending_while_polling(self):
+        gate = self.server.pause = asyncio.Event()
+        self.volume._schedule(0)
+        await asyncio.sleep(.03)
+        result = self.press()
+        await asyncio.sleep(.06)
+        gate.set()
+        self.assertEqual(await asyncio.wait_for(result, 2), R.CONFIRMED)
+        self.assertEqual(self.volume.percent, 41)
+
+    async def test_alternating_steps_and_no_net_change(self):
+        results = await asyncio.gather(*(self.press(k) for _ in range(50)
+                                         for k in ("volumeup", "volumedown")))
+        self.assertEqual(results, [R.AT_LIMIT]*100)
+        self.assertEqual(self.volume.percent, 40)
+        self.assertFalse(self.server.writes)
+
+    async def test_rapid_dial_ticks_during_first_request(self):
+        gate = self.server.pause = asyncio.Event()
+        results = [self.press()]
+        async with asyncio.timeout(2):
+            while self.server.pause:
+                await asyncio.sleep(.005)
+        results.extend(self.press() for _ in range(49))
+        results.extend(self.press("volumedown") for _ in range(10))
+        gate.set()
+        self.assertEqual(await asyncio.gather(*results), [R.CONFIRMED]*60)
+        self.assertEqual([v for _, v in self.server.writes], [41, 80])
+
+    async def test_close_during_read(self):
+        gate = self.server.pause = asyncio.Event()
+        result = self.press()
+        async with asyncio.timeout(2):
+            while self.server.pause:
+                await asyncio.sleep(.005)
+        self.methods.select(set())
+        gate.set()
+        self.assertEqual(await asyncio.wait_for(result, 2), R.CANCELLED)
+        self.assertFalse(self.server.writes)
+
+    async def test_explicit_method_only_and_reselection(self):
+        from great_spotify.windows_volume import WindowsVolume
+        from test_windows_volume import Mixer
+        native = Mixer()
+        self.methods.factories["mixer"] = lambda: WindowsVolume(native, self.root)
+        self.methods.select({"internal", "mixer"})
+        self.assertEqual(await self.press(volumeMethod="mixer", step=8), R.CONFIRMED)
+        self.assertAlmostEqual(native.sample.level, .48)
+        self.assertFalse(self.server.requests)
+        self.assertEqual(await self.press("mute"), R.CONFIRMED)
+        self.assertEqual(self.volume.percent, 0)
+        self.assertFalse(native.sample.muted)
+        self.assertEqual(self.methods.provider("mixer").state.volume, native.sample.level)
+        self.assertEqual(self.methods.provider("internal").state.volume, 0)
+        self.assertEqual(await self.press("mute", volumeMethod="mixer"), R.CONFIRMED)
+        self.assertTrue(native.sample.muted)
+        self.assertEqual(await self.press("mute"), R.CONFIRMED)
+        self.assertEqual(self.volume.percent, 40)
+        self.assertTrue(native.sample.muted)
+        self.assertAlmostEqual(native.sample.level, .48)
+        old = self.press(volumeMethod="mixer")
+        self.methods.select({"internal"})
+        self.methods.select({"internal", "mixer"})
+        self.assertEqual(await old, R.CANCELLED)
+        self.assertAlmostEqual(native.sample.level, .48)
+
+    async def test_mixer_unavailable_by_default_at_runtime(self):
+        from great_spotify.windows_runtime import WindowsRuntime
+        from great_spotify.windows_media import WindowsMedia
+        from great_spotify.runtime import load_manifest
+        from great_spotify.windows_volume import WindowsVolume
+        from test_host_portable import KEY, message
+        from test_windows_volume import Mixer
+        native = Mixer()
+        methods = VolumeMethods(lambda: WindowsVolume(native, self.root))
+        host = WindowsRuntime(WindowsMedia(None), load_manifest(), None, volume=methods).session(lambda _: True)
+        self.addCleanup(host.disconnect)
+        host.open("fake")
+        action = ACTION_PREFIX + "volumeup"
+
+        def send(event, **settings):
+            host.receive(message(event, dict(KEY, settings=settings), action=action).encode())
+
+        send("willAppear")
+        send("keyDown")
+        self.assertFalse(methods.active)
+        self.assertFalse(native.history)
+        send("keyUp")
+        raw = dict(schemaVersion=2, revision=2, volumeMethod="mixer", volumeStep=5)
+        send("didReceiveSettings", **raw)
+        self.assertEqual(set(methods.active), {"mixer"})
+        send("keyDown", **raw)
+        await asyncio.sleep(.01)
+        self.assertAlmostEqual(native.sample.level, .45)
+        send("willDisappear")
+        self.assertFalse(methods.active)

@@ -16,7 +16,6 @@ from gi.repository import Gio, GLib
 
 from .appearance import ACTION_SYMBOLS, Appearance, number
 from .artwork import Artwork
-from .settings import volume_method
 from .controls import MODE_PROPERTIES, VOLUME_ACTIONS, PlaybackControls
 from .control_visual import (LABELS, VOLUME_KEYS, ControlFrame, ControlVisual, Feedback, control_frame,
                              sample_control, state_index)
@@ -34,7 +33,7 @@ from .playlist_visual import (LCD_LABELS as PLAYLIST_LCD_LABELS, PLAYLIST_DEFAUL
 from . import encoders, protocol
 from .protocol import valid_id
 from .render import MusicState, NowPlayingFrame, Surface, VisualEngine, VisualState, wide_scroll_distance
-from .settings import ACTION_PREFIX, MAX_REVISION, Settings, VolumeOptions, read_settings
+from .settings import ACTION_PREFIX, MAX_REVISION, Settings, VolumeOptions, read_settings, volume_method
 from .spotify_library import LABELS as LIBRARY_LABELS, READ, TOGGLE, target_for
 from .spotify_catalog import COLLABORATIVE, MAX_BROWSE_OFFSET, PRIVATE, SAVED, content_uri, typed_uri
 from .spotify_credentials import SCOPES, client_id
@@ -377,7 +376,7 @@ class HostSession:
             context.pressed = True
             # A atribuição já pode carregar uma revisão cujo aviso ainda não chegou.
             raw = packet.payload.get("settings")
-            if (context.action in (REPEAT, PLAYLIST) or self._mixer_action(context.action)) and isinstance(raw, dict):
+            if (context.action in (REPEAT, PLAYLIST) or self._volume_action(context.action)) and isinstance(raw, dict):
                 self._apply_settings(packet.context, context, raw, from_press=True)
             if context.settings and context.settings.debug_logging:
                 LOG.info("Depuração. Pressão recebida no contexto ativo.")
@@ -398,7 +397,7 @@ class HostSession:
                     context.action, settings,
                     lambda result: self._control_result(packet.context, context, result, activation, settings),
                     current=lambda: self.contexts.get(packet.context) is context and (
-                        not self._mixer_action(context.action) or context.settings == settings),
+                        not self._volume_action(context.action) or context.settings == settings),
                 )
             if context.effect is not None:
                 self._update_image(packet.context, context)
@@ -887,14 +886,14 @@ class HostSession:
         binding.last_frame = frame
         return self._emit(self.codec.image_message(context_id, frame))
 
-    def _mixer_action(self, action):
+    def _volume_action(self, action):
         return self.volume is not None and action.removeprefix(ACTION_PREFIX) in VOLUME_ACTIONS
 
     def _volume_provider(self, method):
         return self.volume.provider(method) if hasattr(self.volume, "provider") else self.volume
 
     def _visual_state(self, action: str, method="internal") -> VisualState:
-        if self._mixer_action(action):
+        if self._volume_action(action):
             return VisualState.READY if self._volume_provider(method).available else VisualState.UNAVAILABLE
         if action == PLAYLIST:
             return VisualState.READY
@@ -942,7 +941,7 @@ class HostSession:
             feedback = binding.effect.frame(self.clock(), options) if binding.effect is not None else Feedback()
             status, control, _ = self._control_snapshot(binding.action, options, step, feedback,
                                                         volume_method(binding.settings))
-            if self._mixer_action(binding.action):
+            if self._volume_action(binding.action):
                 if mixer and binding.volume_frame == (status, control):
                     return
                 binding.volume_frame = status, control
@@ -955,7 +954,7 @@ class HostSession:
         if status is not VisualState.READY:
             return status, None, status.value
         kind = action.removeprefix(ACTION_PREFIX)
-        state = self._volume_provider(method).state if self._mixer_action(action) else self.media.state
+        state = self._volume_provider(method).state if self._volume_action(action) else self.media.state
         index = state_index(kind, state)
         label = LABELS[kind][index] if index is not None else ""
         return status, control_frame(kind, state, options, step, feedback), label
@@ -967,7 +966,7 @@ class HostSession:
         schedule = False
         _, target = self._like_source()
         for context_id, binding in tuple(self.contexts.items()):
-            if self._mixer_action(binding.action):
+            if self._volume_action(binding.action):
                 continue
             if binding.action == LIKE and binding.like_target != target:
                 binding.like_target, binding.effect, binding.library_result = target, None, ""
@@ -990,14 +989,14 @@ class HostSession:
 
     def _volume_changed(self):
         for context_id, binding in tuple(self.contexts.items()):
-            if self._mixer_action(binding.action) and not binding.encoder:
+            if self._volume_action(binding.action) and not binding.encoder:
                 self._update_image(context_id, binding, mixer=True)
         self._control_previews(True)
 
     def _control_previews(self, mixer):
         for context_id, (options, step, method, previous) in tuple(self.control_previews.items()):
             action = self.visual_inspectors.get(context_id)
-            if action is None or self._mixer_action(action) != mixer:
+            if action is None or self._volume_action(action) != mixer:
                 continue
             current = self._control_snapshot(action, options, step, method=method)
             if current != previous:

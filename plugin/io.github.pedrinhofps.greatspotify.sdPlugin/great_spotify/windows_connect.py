@@ -5,7 +5,7 @@ import hashlib
 import time
 
 from . import storage
-from .mpris_state import MediaState, Playback, SPOTIFY
+from .mpris_state import MediaState, Playback, SPOTIFY, Track
 from .services import CommandResult as Result
 from .settings import MuteOptions, RestoreMode
 from .spotify_playlists import PLAY, READ_PLAYER, parse_device, parse_state
@@ -21,7 +21,7 @@ class LocalBinding:
     media_generation: int
     device: tuple[str, str, str]
     track: str
-    local_track: object
+    local_track: Track
 
 
 class Rejected(Exception):
@@ -37,12 +37,13 @@ class ConnectVolume:
         self.binding = self.percent = self.desired = None
         self.listeners = set()
         self.task = self.poll = self.unsubscribe = None
-        self.blocked_until = 0
+        self.polling = False
+        self.blocked_until = self.next_batch = 0
 
     def _local(self):
         b = self.resolve()
         state = self.media.state
-        if (b and b.account and b.owner and b.track and self.media.available
+        if (isinstance(b, LocalBinding) and len(b.device) == 3 and b.account and b.owner and b.track and self.media.available
                 and b.generation == self.api.session.generation
                 and b.media_generation == self.media.target_generation
                 and b.owner == self.media.owner_for(state) and state.player == SPOTIFY
@@ -84,6 +85,7 @@ class ConnectVolume:
     def _refresh(self):
         self.poll = None
         if not self.task:
+            self.polling = True
             self.task = asyncio.create_task(self._run(None, None, None, lambda: True, None))
 
     def close(self):
@@ -171,14 +173,39 @@ class ConnectVolume:
             raise Rejected(Result.STALE)
         return volume
 
+    def batch_delay(self):
+        # Primeira janela curta. Durante a rajada, limitar também a cadência.
+        return max(.035, self.next_batch - time.monotonic())
+
     def submit_batch(self, generation, options, stepped, current, done):
         if self.task:
-            done(Result.BUSY)
+            if self.polling:
+                # A fila comum já impede um segundo lote simultâneo.
+                def after_poll(_):
+                    if not self.unsubscribe or not current():
+                        done(Result.CANCELLED)
+                    elif generation != self.target_generation:
+                        done(Result.STALE)
+                    else:
+                        self.submit_batch(generation, options, stepped, current, done)
+                self.task.add_done_callback(after_poll)
+            else:
+                done(Result.BUSY)
             return
-        self.task = asyncio.create_task(self._run(generation, options, stepped, current, done))
+        self.next_batch = time.monotonic() + .20
+        task = self.task = asyncio.create_task(self._run(generation, options, stepped, current, done))
+
+        def cancelled(finished):
+            # Cancelamento antes da primeira execução não entra no finally.
+            if finished.cancelled() and self.task is finished:
+                self.task = None
+                done(Result.CANCELLED)
+
+        task.add_done_callback(cancelled)
 
     async def _run(self, generation, options, stepped, current, done):
         outcome = Result.FAILED
+        binding = None
         try:
             binding = self._local()
 
@@ -228,7 +255,8 @@ class ConnectVolume:
             elif isinstance(error, TimeoutError):
                 outcome = Result.TIMEOUT
         finally:
+            self.polling = False
             self.desired = self.task = None
-            self._schedule()
+            self._schedule(.25 if outcome is Result.STALE and self.unsubscribe and self._local() != binding else 15)
             if done:
                 done(outcome)

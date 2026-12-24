@@ -137,7 +137,7 @@ def _method_fields(method):
 
 
 def volume_method(settings):
-    return getattr(settings.options, "method", "") or "internal" if settings else "internal"
+    return (getattr(settings.options, "method", "") or "internal") if settings else "internal"
 
 
 def _action_options(action: str, raw: dict) -> Options | None:

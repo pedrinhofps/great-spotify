@@ -37,6 +37,7 @@ class Intent:
     session: int
     done: Completion
     current: Callable[[], bool]
+    provider: object
 
 
 class PlaybackControls:
@@ -114,13 +115,13 @@ class PlaybackControls:
             done(CommandResult.SETTINGS)
         elif self._unsubscribe is None:
             done(CommandResult.CANCELLED)
-        elif not self._provider(action, settings).available:
+        elif not (provider := self._provider(action, settings)).available:
             done(CommandResult.UNAVAILABLE)
         elif len(self._pending) >= MAX_PENDING:
             done(CommandResult.QUEUE_FULL)
         else:
-            self._pending.append(Intent(action, settings, self._provider(action, settings).target_generation,
-                                        self._session, done, current))
+            self._pending.append(Intent(action, settings, provider.target_generation,
+                                        self._session, done, current, provider))
             if self.volume is not None and action in VOLUME_ACTIONS:
                 self._defer()
             elif not self._scheduled:
@@ -132,7 +133,7 @@ class PlaybackControls:
             first = self._pending[0]
             provider = self._provider(first.action, first.settings)
             if first.action in VOLUME_ACTIONS and hasattr(provider, "submit_batch"):
-                self._scheduled = loop.call_later(.035, self._drain)
+                self._scheduled = loop.call_later(provider.batch_delay(), self._drain)
             else:
                 self._scheduled = loop.call_soon(self._drain)
 
@@ -144,7 +145,7 @@ class PlaybackControls:
         try:
             while self._pending and not self._working:
                 first = self._pending.popleft()
-                if not first.current():
+                if not first.current() or first.provider is not self._provider(first.action, first.settings):
                     first.done(CommandResult.CANCELLED)
                     continue
                 batch = [first]
@@ -154,13 +155,14 @@ class PlaybackControls:
                 if isinstance(options, VolumeOptions):
                     while self._pending:
                         other = self._pending[0]
+                        if other.provider is not provider:
+                            break
                         if remote:
                             if (not isinstance(other.settings.options, VolumeOptions)
                                     or other.target != first.target or not other.current()
-                                    or self._provider(other.action, other.settings) is not provider):
+                                    or other.session != first.session):
                                 break
-                        elif (not self._compatible(first, options, other)
-                              or self._provider(other.action, other.settings) is not provider):
+                        elif not self._compatible(first, options, other):
                             break
                         batch.append(self._pending.popleft())
 
@@ -172,7 +174,10 @@ class PlaybackControls:
                             intent.done(result)
                     finally:
                         self._working = False
-                        self._drain()
+                        if self._pending and hasattr(intents[0].provider, "submit_batch"):
+                            self._defer()
+                        else:
+                            self._drain()
 
                 if first.target != provider.target_generation:
                     finish(CommandResult.STALE)

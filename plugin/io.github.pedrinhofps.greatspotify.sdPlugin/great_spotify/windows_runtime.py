@@ -16,13 +16,18 @@ class MediaSession(HostSession):
 
     def receive(self, data):
         super().receive(data)
-        self._sync_methods()
+        if self.connected:
+            self._sync_methods()
 
     def _sync_methods(self):
         if hasattr(self.volume, "select"):
             settings = [b.settings for b in self.contexts.values()] + list(self.options.values())
-            self.volume.select({volume_method(s) for s in settings
-                                if s and isinstance(s.options, (VolumeOptions, MuteOptions))})
+            methods = {volume_method(s) for s in settings
+                       if s and isinstance(s.options, (VolumeOptions, MuteOptions))}
+            for context, (_, _, method, _) in self.control_previews.items():
+                if self._volume_action(self.visual_inspectors.get(context, "")):
+                    methods.add(method)
+            self.volume.select(methods)
 
     def bind_dial(self, context, direction, action, raw):
         """Rotas em memória por conexão. Editor e persistência ficam na 8G."""
