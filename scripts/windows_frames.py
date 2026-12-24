@@ -138,11 +138,16 @@ async def observe(output, integrated=False):
     return result
 
 
-def run(output, read_media=False, integrated=False):
+def run(output, read_media=False, integrated=False, auth=False):
     output.mkdir(parents=True, exist_ok=False)
     try:
         configure()
-        if read_media:
+        if auth:
+            import windows_auth_lab
+            measurement = windows_auth_lab.run(long=auth == "--auth-long")
+            summary = render(output)
+            summary["auth"] = measurement
+        elif read_media:
             import asyncio
             summary = asyncio.run(observe(output, integrated))
         else:
@@ -153,7 +158,7 @@ def run(output, read_media=False, integrated=False):
         if not getattr(sys, "frozen", False):
             raise
         message = type(exc).__name__
-        if read_media:
+        if read_media or auth:
             message += " " + str(getattr(exc, "errno", None))
         else:
             message += f": {exc}"
@@ -190,6 +195,7 @@ def render(output):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--read-media"], ["--integrated"]):
+    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--read-media"], ["--integrated"], ["--auth"], ["--auth-long"]):
         sys.exit(2)
-    sys.exit(run(Path(sys.argv[1]).resolve(), len(sys.argv) == 3, "--integrated" in sys.argv))
+    sys.exit(run(Path(sys.argv[1]).resolve(), len(sys.argv) == 3, "--integrated" in sys.argv,
+                 sys.argv[-1] if sys.argv[-1].startswith("--auth") else False))

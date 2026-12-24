@@ -88,7 +88,7 @@ def prepare(base, cache):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "bursts", "read-media", "integrated", "display", "visual-bench"])
+    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "bursts", "read-media", "integrated", "display", "visual-bench", "auth", "auth-long", "auth-probe"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--cache", type=Path)
     args = parser.parse_args()
@@ -111,7 +111,8 @@ def main():
         env[f"XDG_{key.upper()}_HOME"] = str(base / key)
 
     def run(*cmd, cwd=base):
-        subprocess.run(cmd, cwd=cwd, env=env, check=True)
+        subprocess.run(cmd, cwd=cwd, env=env, check=True,
+                       timeout=120 if args.task in ("auth", "auth-long") else None)
 
     if args.task == "prepare":
         run(u / "bin/gdk-pixbuf-query-loaders.exe", "--update-cache")
@@ -126,11 +127,11 @@ def main():
         run(python, ROOT / "scripts/windows_synthetic.py")
     elif args.task == "visual-bench":
         run(python, ROOT / "scripts/windows_visual_bench.py")
-    elif args.task == "display":
+    elif args.task in ("display", "auth", "auth-long"):
         import tempfile
         with tempfile.TemporaryDirectory(dir=base) as temp:
             out = Path(temp) / "frames"
-            run(python, ROOT / "scripts/windows_frames.py", out, "--integrated")
+            run(python, ROOT / "scripts/windows_frames.py", out, "--integrated" if args.task == "display" else "--" + args.task)
             print((out / "results.json").read_text("utf8"))
     elif args.task == "build":
         entry = ROOT / "scripts/windows_frames.py"
@@ -141,6 +142,9 @@ def main():
         flags = ["--add-data", f"{BUNDLE / 'manifest.json'}:."]
         for folder in (BUNDLE / "assets", base / "fonts", base / "codecs"):
             flags.extend(["--add-data", f"{folder}:{folder.name}"])
+        for asset in ("inspector.html", "inspector.css", "inspector.js", "playlist_editor.js",
+                      "visual_editor.js", "personal_editor.js"):
+            flags.extend(["--add-data", f"{BUNDLE / asset}:."])
         for name in ("Rsvg", "Gdk", "GdkPixbuf", "PangoCairo"):
             flags.extend(["--hidden-import", "gi.repository." + name])
         for name in ("gi.repository.Soup", "tkinter", "PIL", "setuptools"):
@@ -156,7 +160,7 @@ def main():
             clean = {k: env[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive")}
             clean.update(PATH=str(system), TEMP=temp, TMP=temp, USERPROFILE=temp, APPDATA=temp, LOCALAPPDATA=temp)
             out = dest / "Quadros"
-            options = [] if args.task == "probe" else ["--" + args.task]
+            options = [] if args.task == "probe" else ["--auth" if args.task == "auth-probe" else "--" + args.task]
             subprocess.run([app / "GreatSpotifyProbe.exe", out, *options], cwd=dest, check=True, env=clean, timeout=90)
             files = list((base / "reference").glob("*.png"))
             if len(files) != 12 or any(p.read_bytes() != (out / p.name).read_bytes() for p in files):
