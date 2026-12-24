@@ -1,0 +1,28 @@
+name: Windows
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ucrt:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: "false"
+        with:
+          persist-credentials: false
+      - name: Preparar ambiente local
+        run: python scripts/windows_lab.py prepare "$env:RUNNER_TEMP/gs"
+      - name: Unidade, renderização e host simulado
+        run: python scripts/windows_lab.py test "$env:RUNNER_TEMP/gs"
+      - name: Property Inspector
+        run: node --test --test-reporter=tap tests/inspector.test.cjs
+      - name: Compilar prova sem console
+        run: python scripts/windows_lab.py build "$env:RUNNER_TEMP/gs"
+      - name: Conferir imagens com PATH mínimo
+        run: python scripts/windows_lab.py probe "$env:RUNNER_TEMP/gs"

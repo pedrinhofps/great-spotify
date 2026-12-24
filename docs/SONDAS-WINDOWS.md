@@ -4,7 +4,7 @@ Base de comparação **v1.0.1**. Estes scripts ficam fora do pacote Linux. Não 
 
 ## Verificação offline
 
-Na raiz desta árvore de distribuição, com Python 3.10 ou posterior, execute `python -B scripts/check_windows_8a.py -v`. Só usa a biblioteca padrão. Confere argumentos, registro, teclas, limitação dos dials na 1.0.1, identificação de superfícies, classificação de players e troca simulada de sessão com remoção de assinaturas. O teste de dial descreve uma lacuna da base. Ao implementar o suporte, atualize a expectativa.
+Na raiz desta árvore de distribuição, com Python 3.10 ou posterior, execute `python -B scripts/check_windows_8a.py -v`. Só usa a biblioteca padrão. Confere argumentos, registro, teclas, limitação dos dials na 1.0.1, identificação de superfícies, classificação de players e troca simulada de sessão com remoção de assinaturas. O teste de dial preserva a rejeição de mensagens incompletas. O [laboratório de desenvolvimento](WINDOWS.md) exercita os eventos válidos e a distribuição gráfica.
 
 ## Leituras opcionais e privadas
 
