@@ -12,7 +12,7 @@ from typing import Protocol
 from .services import CommandResult, Completion
 from .mpris_state import (
     CONTROL_FLAGS, OPTIONAL_WRITES, PREFIX, PROPERTIES, SPOTIFY, Capabilities,
-    Loop, MediaState, Playback, Track, is_spotify, normalize, signed_time,
+    Loop, MediaState, Playback, Track, is_spotify, normalize, select_player, signed_time,
 )
 
 LOG = logging.getLogger(__name__)
@@ -158,21 +158,7 @@ class MprisService:
         if self._player is not None:
             players.append(self._player)
 
-        def matches(name, selector):
-            name, selector = name.removeprefix(PREFIX), selector.removeprefix(PREFIX)
-            return bool(selector) and (name == selector or name.startswith(selector + "."))
-
-        def rank(player):
-            activity = {Playback.PLAYING: 0, Playback.PAUSED: 1, Playback.STOPPED: 2}[player.snapshot.playback]
-            order = next((i for i, item in enumerate(priority) if matches(player.name, item)), len(priority))
-            if mode == "follow":
-                return activity, -player.playback_changed_at, order, player.name
-            return order, activity, -player.playback_changed_at, player.name
-
-        choices = (player for player in players
-                   if player.loaded and player.snapshot.playback is not Playback.UNAVAILABLE
-                   and (mode != "preferred" or matches(player.name, preferred)))
-        selected = min(choices, key=rank, default=None)
+        selected = select_player(players, mode, preferred, priority)
         if selected is not None:
             return selected.snapshot
         return MediaState(status=("Player MPRIS indisponível." if self._online

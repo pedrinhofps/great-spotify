@@ -171,3 +171,22 @@ class MediaState:
         if self.playback is Playback.PLAYING and self.rate is not None:
             value += round(max(0, now - self.position_anchor) * self.rate * 1_000_000)
         return min(max(0, value), self.track.duration_us or MAX_TIME)
+
+
+def select_player(players, mode, preferred, priority):
+    """Mesmo critério de Wide para MPRIS e GSMTC, sem mudar o alvo dos comandos."""
+    def matches(name, selector):
+        name, selector = name.removeprefix(PREFIX), selector.removeprefix(PREFIX)
+        return bool(selector) and (name == selector or name.startswith(selector + "."))
+
+    def rank(player):
+        activity = {Playback.PLAYING: 0, Playback.PAUSED: 1, Playback.STOPPED: 2}[player.snapshot.playback]
+        order = next((i for i, item in enumerate(priority) if matches(player.name, item)), len(priority))
+        if mode == "follow":
+            return activity, -player.playback_changed_at, order, player.name
+        return order, activity, -player.playback_changed_at, player.name
+
+    choices = (player for player in players
+               if player.loaded and player.snapshot.playback is not Playback.UNAVAILABLE
+               and (mode != "preferred" or matches(player.name, preferred)))
+    return min(choices, key=rank, default=None)
