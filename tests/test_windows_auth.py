@@ -75,6 +75,14 @@ class Auth(unittest.IsolatedAsyncioTestCase):
             await self.until(lambda: reason in self.results)
             self.assertFalse(self.attempt.server.is_serving())
 
+    async def test_close_with_finished_job_before_discard_callback(self):
+        store = WindowsStore(self.root)
+        done = asyncio.get_running_loop().create_future()
+        done.set_result(None)
+        store.tasks.add(done)
+        await store.aclose()
+        self.assertFalse(store.tasks)
+
     async def test_native_lock_integrity_processes(self):
         store = WindowsStore(self.root)
         store.acquire()

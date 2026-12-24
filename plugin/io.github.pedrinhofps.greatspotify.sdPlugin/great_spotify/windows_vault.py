@@ -132,6 +132,10 @@ class WindowsStore(ConnectionFile):
 
     async def aclose(self):
         while self.tasks:
-            await asyncio.gather(*self.tasks)
+            # gather de tarefas já concluídas pode retornar sem ceder o laço
+            # aos callbacks de descarte. Remover explicitamente o lote drenado.
+            batch = tuple(self.tasks)
+            await asyncio.gather(*batch)
+            self.tasks.difference_update(batch)
         self.available = False
         self.stack.close()
