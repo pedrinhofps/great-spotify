@@ -1,6 +1,7 @@
 """Composição Windows para o transporte assíncrono. Sem abrir hosts ou contas."""
 
 from .controls import PlaybackControls
+from .windows_artwork import WindowsArtwork
 from .encoders import Routes, experimental_manifest
 from .runtime import HostSession
 from .scheduling import AsyncScheduler
@@ -84,10 +85,11 @@ class WindowsRuntime:
         self.media = media
         self.volume = volume
         self.visual = visual
+        self.artwork = WindowsArtwork(media)
         self.manifest = manifest
         self.controls = PlaybackControls(media, memory, volume=volume)
 
     def session(self, send):
         return MediaSession(self.manifest, send, media=self.media, controls=self.controls,
                             volume=self.volume, visual=self.visual, lcd_enabled=self.visual is not None,
-                            scheduler=AsyncScheduler())
+                            artwork=self.artwork, scheduler=AsyncScheduler())

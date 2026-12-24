@@ -187,6 +187,24 @@ def _read_https(address: str, cancel: Gio.Cancellable) -> bytes:
     raise OSError("Não foi possível carregar a capa.") from last_error
 
 
+def decode_cover(data: bytes, *, intact=False) -> ArtworkImage:
+    raster = data.startswith((PNG, b"\xff\xd8")) or data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if not raster:
+        raise ValueError("Capa estática inválida ou cancelada.")
+    image = decode_image(data)
+    width, height = image.get_width(), image.get_height()
+    if max(width, height) > COVER_EDGE:
+        factor = COVER_EDGE / max(width, height)
+        smaller = cairo.ImageSurface(cairo.FORMAT_ARGB32, max(1, round(width * factor)),
+                                    max(1, round(height * factor)))
+        cr = cairo.Context(smaller)
+        cr.scale(smaller.get_width() / width, smaller.get_height() / height)
+        cr.set_source_surface(image)
+        cr.paint()
+        image = smaller
+    return ArtworkImage(image, intact=intact)
+
+
 def load_artwork(source: ArtworkSource, directory: Path, cancel: Gio.Cancellable) -> ArtworkImage:
     deadline = threading.Timer(LOAD_SECONDS, cancel.cancel)
     deadline.daemon = True
@@ -194,26 +212,27 @@ def load_artwork(source: ArtworkSource, directory: Path, cancel: Gio.Cancellable
     try:
         data = (_read_local(source.browser_cache or directory, source.address) if source.local
                 else _read_https(source.address, cancel))
-        raster = data.startswith((PNG, b"\xff\xd8")) or data[:4] == b"RIFF" and data[8:12] == b"WEBP"
-        if not raster or cancel.is_cancelled():
-            raise ValueError("Capa estática inválida ou cancelada.")
-        image = decode_image(data)
-        width, height = image.get_width(), image.get_height()
-        if max(width, height) > COVER_EDGE:
-            factor = COVER_EDGE / max(width, height)
-            smaller = cairo.ImageSurface(cairo.FORMAT_ARGB32, max(1, round(width * factor)),
-                                        max(1, round(height * factor)))
-            cr = cairo.Context(smaller)
-            cr.scale(smaller.get_width() / width, smaller.get_height() / height)
-            cr.set_source_surface(image)
-            cr.paint()
-            image = smaller
-        return ArtworkImage(image, intact=source.intact)
+        if cancel.is_cancelled():
+            raise ValueError("Capa cancelada.")
+        return decode_cover(data, intact=source.intact)
     finally:
         deadline.cancel()
 
 
-class Artwork:
+class CoverCache:
+    """Cache limitado partilhado pelos carregadores GLib e asyncio."""
+
+    def __init__(self):
+        self._cache = OrderedDict()
+
+    def _remember(self, source, art):
+        self._cache[source] = (time.monotonic() + (600 if art else 20), art)
+        self._cache.move_to_end(source)
+        while len(self._cache) > CACHE_COUNT:
+            self._cache.popitem(last=False)
+
+
+class Artwork(CoverCache):
     """Um worker e um cache compartilhado por todas as demandas ativas."""
 
     def __init__(self, directory: Path | None = None, loader=load_artwork) -> None:
@@ -223,7 +242,7 @@ class Artwork:
         self._primary = ""
         self._job: tuple[ArtworkSource, Gio.Cancellable] | None = None
         self._discard = False
-        self._cache: OrderedDict[ArtworkSource, tuple[float, ArtworkImage | None]] = OrderedDict()
+        super().__init__()
         self.on_change = None
 
     def current(self, url: str | None = None) -> ArtworkImage | None:
@@ -274,10 +293,7 @@ class Artwork:
         self._job = None
         if source in self._wanted and not self._discard:
             art = None if cancel.is_cancelled() else art
-            self._cache[source] = (time.monotonic() + (600 if art else 20), art)
-            self._cache.move_to_end(source)
-            while len(self._cache) > CACHE_COUNT:
-                self._cache.popitem(last=False)
+            self._remember(source, art)
             if self.on_change is not None:
                 self.on_change()
         self._ensure_job()
