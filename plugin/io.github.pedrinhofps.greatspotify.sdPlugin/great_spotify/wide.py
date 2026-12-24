@@ -259,7 +259,7 @@ def project(state: MediaState, style: WideStyle, now: float, cover: ArtworkImage
 
 def advances(state: MediaState, style: WideStyle, now: float) -> bool:
     position, duration = state.position_at(now), state.track.duration_us
-    return (state.playback is Playback.PLAYING and state.rate is not None and position is not None
+    return (state.playback is Playback.PLAYING and bool(state.rate) and position is not None
             and (position > 0 if state.rate < 0 else duration is None or position < duration)
             and ("showElapsed" in style.flags
                  or bool(duration and style.flags.intersection(("showProgress", "showRemaining")))))

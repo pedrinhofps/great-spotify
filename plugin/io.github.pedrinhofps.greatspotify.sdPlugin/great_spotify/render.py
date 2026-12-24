@@ -640,6 +640,13 @@ class VisualEngine:
         self.invalidate_assets()
         return asset
 
+    def clear_media(self):
+        """Liberar também as referências de arte nas chaves de composição."""
+        self._frames.cache_clear()
+        _cover_accent.cache_clear()
+        _blurred_cover.cache_clear()
+        _scroll_distance.cache_clear()
+
     def invalidate_assets(self):
         self._frames.cache_clear()
 

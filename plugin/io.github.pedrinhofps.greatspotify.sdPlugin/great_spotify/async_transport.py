@@ -11,6 +11,7 @@ class Outbox:
     def __init__(self):
         self.queue = asyncio.Queue(maxsize=32)
         self.active = True
+        self.image_guard = None
         self.failed = asyncio.Event()
 
     def send(self, message):
@@ -20,7 +21,10 @@ class Outbox:
             raw = json.dumps(message, separators=(",", ":"), allow_nan=False, ensure_ascii=False)
             if len(raw.encode("utf8")) > MAX_PACKET_BYTES:
                 raise ValueError
-            self.queue.put_nowait(raw)
+            guard = None
+            if self.image_guard and message.get("event") == "setImage":
+                guard = self.image_guard(message["context"])
+            self.queue.put_nowait((raw, guard))
         except (TypeError, ValueError, RecursionError, asyncio.QueueFull):
             self.active = False
             self.failed.set()
@@ -29,12 +33,15 @@ class Outbox:
 
     async def write(self, socket):
         while True:
-            await socket.send(await self.queue.get())
+            raw, guard = await self.queue.get()
+            if guard is None or guard():
+                await socket.send(raw)
 
 
 async def exchange(socket, uuid, factory):
     out = Outbox()
     session = factory(out.send)
+    out.image_guard = getattr(session, "image_guard", None)
     tasks = []
 
     async def read():
@@ -70,7 +77,7 @@ async def serve_host(port: int, uuid: str, factory: Callable[[Callable[[dict], b
         if int(__version__.split(".")[0]) < 15:
             raise ImportError
         from websockets.asyncio.client import connect
-        from websockets.exceptions import ConnectionClosedError, InvalidHandshake
+        from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK, InvalidHandshake
     except ImportError as exc:
         raise Unavailable("Instale websockets >= 15 no ambiente de desenvolvimento.") from exc
     for attempt in range(retries + 1):
@@ -78,6 +85,8 @@ async def serve_host(port: int, uuid: str, factory: Callable[[Callable[[dict], b
             async with connect(f"ws://127.0.0.1:{port}", proxy=None, compression=None,
                                max_size=MAX_PACKET_BYTES, open_timeout=4, close_timeout=2) as socket:
                 await exchange(socket, uuid, factory)
+            return
+        except ConnectionClosedOK:
             return
         except (OSError, asyncio.TimeoutError, InvalidHandshake, ConnectionClosedError) as exc:
             if attempt == retries:

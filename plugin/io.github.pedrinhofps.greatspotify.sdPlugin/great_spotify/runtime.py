@@ -116,6 +116,7 @@ class ActionContext:
     last_result: CommandResult | None = None
     placement: SquarePlacement | WidePlacement | None = None
     last_frame: bytes | None = None
+    image_ticket: object | None = None
     volume_frame: tuple | None = None
     effect: ControlEffect | None = None
     activation: int = 0
@@ -853,7 +854,7 @@ class HostSession:
         for context_id, binding in self.contexts.items():
             if binding.placement is None or binding.placement.device != packet.device:
                 continue
-            binding.last_frame = None
+            binding.last_frame = binding.image_ticket = None
             binding.effect = None
             binding.pressed = False
             if self._lcd_active(context_id, binding):
@@ -875,6 +876,13 @@ class HostSession:
         # sem LCD usam o tamanho de fallback, jamais 452 × 196 em (3, 2).
         return device is True or (device is not None and isinstance(binding.placement, WidePlacement))
 
+    def image_guard(self, context_id):
+        """Revalidar o destino antes de retirar um PNG da fila assíncrona."""
+        binding = self.contexts.get(context_id)
+        ticket = binding.image_ticket if binding else None
+        return lambda: (ticket is not None and binding.image_ticket is ticket
+                        and self._lcd_active(context_id, binding))
+
     def present_lcd(self, context_id: str, binding: ActionContext, frame: bytes) -> bool:
         """Publicar somente se a sessão confirmou o destino e a instância segue ativa."""
         if not self._lcd_active(context_id, binding):
@@ -884,6 +892,7 @@ class HostSession:
         if binding.last_frame == frame:
             return True
         binding.last_frame = frame
+        binding.image_ticket = object()
         return self._emit(self.codec.image_message(context_id, frame))
 
     def _volume_action(self, action):
@@ -1114,9 +1123,12 @@ class HostSession:
         if media is None or not media.available or music_state(media.state, True) is not MusicState.PLAYING:
             return False
         duration, position = media.state.track.duration_us, media.position_us()
-        return (duration is not None and position is not None and position < duration
-                and any(((binding.themed or binding.settings).appearance or PLAY_DEFAULT).play.show_progress
-                        for _, binding in self._play_bindings()))
+        rate = media.state.rate
+        if not duration or position is None or not rate or (position <= 0 if rate < 0 else position >= duration):
+            return False
+        return (any(((binding.themed or binding.settings).appearance or PLAY_DEFAULT).play.show_progress
+                    for _, binding in self._play_bindings())
+                or any(style.play.show_progress for style, _ in self.play_previews.values()))
 
     def _wide_state(self, options: WideOptions) -> MediaState:
         if self.media is None:

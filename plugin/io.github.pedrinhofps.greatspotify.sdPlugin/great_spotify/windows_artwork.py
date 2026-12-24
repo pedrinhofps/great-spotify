@@ -11,9 +11,10 @@ from .artwork import CACHE_COUNT, CoverCache, decode_cover
 class WindowsArtwork(CoverCache):
     RETRIES = (0, .35, 1.5, 5)
 
-    def __init__(self, media):
+    def __init__(self, media, *, clear=None):
         super().__init__()
         self.media = media
+        self.clear = clear
         self._primary = ""
         self._jobs = {}
         self._decoder = asyncio.Lock()
@@ -38,6 +39,8 @@ class WindowsArtwork(CoverCache):
         for key in self._jobs.keys() - set(wanted):
             self._jobs.pop(key).cancel()
             self.media.release_cover(key)
+        if self._cache and not wanted and self.clear:
+            self.clear()
         for key in self._cache.keys() - set(wanted):
             self._cache.pop(key)
         for key in wanted:

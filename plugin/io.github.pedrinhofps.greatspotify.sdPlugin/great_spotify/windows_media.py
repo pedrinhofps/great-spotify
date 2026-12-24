@@ -309,7 +309,11 @@ class WindowsMedia:
             return True
         if not old or not new:
             return False
-        return self.native.identity(old) == self.native.identity(new)
+        try:
+            return self.native.identity(old) == self.native.identity(new)
+        except OSError:
+            # Uma referência expirada nunca valida o reaproveitamento da anterior.
+            return False
 
     def _source(self, url):
         return next((p for p in self._registry.values()

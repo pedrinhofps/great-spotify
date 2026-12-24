@@ -85,7 +85,7 @@ class WindowsRuntime:
         self.media = media
         self.volume = volume
         self.visual = visual
-        self.artwork = WindowsArtwork(media)
+        self.artwork = WindowsArtwork(media, clear=getattr(visual, "clear_media", None))
         self.manifest = manifest
         self.controls = PlaybackControls(media, memory, volume=volume)
 
