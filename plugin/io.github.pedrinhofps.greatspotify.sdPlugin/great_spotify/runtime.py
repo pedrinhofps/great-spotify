@@ -117,7 +117,7 @@ class ActionContext:
     placement: SquarePlacement | WidePlacement | None = None
     last_frame: bytes | None = None
     image_ticket: object | None = None
-    volume_frame: tuple | None = None
+    control_projection: tuple | None = None
     effect: ControlEffect | None = None
     activation: int = 0
     themed: Settings | None = None
@@ -321,6 +321,12 @@ class HostSession:
             self._visual_request(packet.context, packet.action, packet.payload)
             return
         if packet.event == "willAppear":
+            if context is not None and context.placement is not None and (
+                    packet.action != context.action or self._placement(packet) != context.placement):
+                # O mesmo identificador não pode descrever duas superfícies.
+                context.placement = context.last_frame = context.image_ticket = context.effect = None
+                self._sync_playback()
+                self._schedule_effects()
             if context is None and packet.action in self.actions:
                 encoder = None
                 if packet.payload.get("controller") == "Encoder":
@@ -918,7 +924,7 @@ class HostSession:
             return VisualState.UNSUPPORTED
         return VisualState.READY
 
-    def _update_image(self, context_id: str, binding: ActionContext, *, refresh_position=True, mixer=False) -> None:
+    def _update_image(self, context_id: str, binding: ActionContext, *, refresh_position=True, observed=False) -> None:
         if (self.visual is None or binding.settings is None or not binding.settings.visual_compatible
                 or not self._lcd_active(context_id, binding)):
             return
@@ -950,10 +956,12 @@ class HostSession:
             feedback = binding.effect.frame(self.clock(), options) if binding.effect is not None else Feedback()
             status, control, _ = self._control_snapshot(binding.action, options, step, feedback,
                                                         volume_method(binding.settings))
-            if self._volume_action(binding.action):
-                if mixer and binding.volume_frame == (status, control):
-                    return
-                binding.volume_frame = status, control
+            # Não consultar o compositor por mudanças de mídia que não
+            # alteram o controle. Ajustes e reconexão sempre repintam.
+            projection = style, status, control
+            if observed and binding.last_frame is not None and binding.control_projection == projection:
+                return
+            binding.control_projection = projection
             frame = self.visual.frame(Surface.LCD, VISUAL_ACTIONS[binding.action], style, status, control=control)
         self.present_lcd(context_id, binding, frame)
 
@@ -989,7 +997,7 @@ class HostSession:
                     continue
                 binding.effect = None
             if binding.action != WIDE:
-                self._update_image(context_id, binding)
+                self._update_image(context_id, binding, observed=True)
         if schedule:
             self._schedule_effects()
         self._notify_play_previews()
@@ -999,7 +1007,7 @@ class HostSession:
     def _volume_changed(self):
         for context_id, binding in tuple(self.contexts.items()):
             if self._volume_action(binding.action) and not binding.encoder:
-                self._update_image(context_id, binding, mixer=True)
+                self._update_image(context_id, binding, observed=True)
         self._control_previews(True)
 
     def _control_previews(self, mixer):

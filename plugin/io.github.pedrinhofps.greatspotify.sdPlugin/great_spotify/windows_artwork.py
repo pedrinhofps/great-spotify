@@ -1,6 +1,8 @@
 """Capas GSMTC em memória. COM no laço proprietário, pixels no executor."""
 import asyncio
+from hashlib import sha256
 import time
+from weakref import WeakValueDictionary
 
 import cairo
 from gi.repository import GLib
@@ -18,6 +20,8 @@ class WindowsArtwork(CoverCache):
         self._primary = ""
         self._jobs = {}
         self._decoder = asyncio.Lock()
+        self._pixels = WeakValueDictionary()
+        self.reused = 0
         self.on_change = None
         self.hits = self.misses = self.decoded = self.discarded = 0
 
@@ -39,8 +43,10 @@ class WindowsArtwork(CoverCache):
         for key in self._jobs.keys() - set(wanted):
             self._jobs.pop(key).cancel()
             self.media.release_cover(key)
-        if self._cache and not wanted and self.clear:
-            self.clear()
+        if not wanted:
+            self._pixels.clear()
+            if self._cache and self.clear:
+                self.clear()
         for key in self._cache.keys() - set(wanted):
             self._cache.pop(key)
         for key in wanted:
@@ -52,9 +58,18 @@ class WindowsArtwork(CoverCache):
         # Cancelar o consumidor não interrompe um codec nativo já iniciado.
         # Conservar a trava até o worker sair evita enfileirar faixas antigas.
         async with self._decoder:
+            # A identidade GSMTC já foi conferida. Reusar pixels somente
+            # depois de receber os bytes da nova referência em sua totalidade.
+            digest = await asyncio.to_thread(lambda: sha256(data).digest())
+            if (art := self._pixels.get(digest)) is not None:
+                self.reused += 1
+                return art
             worker = asyncio.create_task(asyncio.to_thread(decode_cover, data))
             try:
-                return await asyncio.shield(worker)
+                art = await asyncio.shield(worker)
+                self.decoded += 1
+                self._pixels[digest] = art
+                return art
             finally:
                 await asyncio.gather(worker, return_exceptions=True)
 
@@ -73,7 +88,6 @@ class WindowsArtwork(CoverCache):
                     finally:
                         data = None
                     if self.media.current_cover(key) and self._jobs.get(key) is job:
-                        self.decoded += 1
                         self._remember(key, art)
                         if self.on_change:
                             self.on_change()

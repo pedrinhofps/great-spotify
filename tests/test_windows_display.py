@@ -147,7 +147,7 @@ class Display(unittest.IsolatedAsyncioTestCase):
     async def test_broken_oversized_and_expired(self):
         self.send(placement("playpause", "p"))
         await until(lambda: self.art.current())
-        valid = picture()
+        valid = picture(127)
         for data in (b"bad", valid[:40], valid[:16] + (9000).to_bytes(4, "big") + valid[20:]):
             self.spotify.props.Thumbnail = data
             self.spotify.emit("MediaProperties")
@@ -277,6 +277,25 @@ class Display(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(set(self.images("shuffle"))), 2)
         self.assertEqual(before["next"], self.images("next"))
         self.assertEqual(before["previous"], self.images("previous"))
+
+    async def test_new_reference_same_bytes_reuses_pixels(self):
+        self.send(placement("playpause", "p"))
+        await until(lambda: self.art.current())
+        previous = self.art.current()
+        self.spotify.props.Thumbnail = bytes(bytearray(self.spotify.props.Thumbnail))
+        self.spotify.emit("MediaProperties")
+        await until(lambda: self.art.reused == 1)
+        self.assertIs(self.art.current(), previous)
+        self.assertEqual(self.art.decoded, 1)
+
+    async def test_ambiguous_second_placement_revokes_pending_image(self):
+        self.send(placement("playpause", "p"))
+        await until(lambda: self.art.current())
+        ticket = self.host.image_guard("p")
+        self.send(placement("playpause", "p", 2))
+        self.assertFalse(ticket())
+        self.assertIsNone(self.host.contexts["p"].placement)
+        self.assertFalse(self.art.current())
 
     async def test_cache_limit_and_playlist_no_network(self):
         for i in range(CACHE_COUNT + 2):
