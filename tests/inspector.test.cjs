@@ -1360,6 +1360,27 @@ test("a confirmação da conta para Curtir fica no fluxo único e fora dos setti
   assert.deepEqual(ui.writes(), []);
 });
 
+test("vínculo Windows envia só ticket e geração e não altera configurações", () => {
+  const ui = inspector(false, false, true);
+  ui.init(JSON.stringify({action: "io.github.pedrinhofps.greatspotify.like", context: target}));
+  ui.socket.open();
+  const send = (computer) => ui.socket.message({event: "sendToPropertyInspector", context: target,
+    payload: {spotifyConnection: {
+      redirectUri: "http://127.0.0.1:8765/callback", clientId: "0".repeat(32), scopes: [],
+      message: "Conta autorizada.", connected: true, generation: 8, account: {id: "lab"}, computer,
+    }}});
+  send(undefined);
+  assert.equal(ui.field("#spotify-bind").hidden, true);
+  send({name: "Estúdio", ticket: "fixture"});
+  assert.match(ui.field("#spotify-computer").textContent, /Estúdio/);
+  ui.click("#spotify-bind");
+  assert.deepEqual(ui.socket.sent.at(-1).payload, {command: "spotify-connection", operation: "confirm-computer",
+    ticket: "fixture", generation: 8});
+  send({bound: true, message: "Computador vinculado"});
+  assert.equal(ui.field("#spotify-bind").hidden, true);
+  assert.deepEqual(ui.writes(), []);
+});
+
 const playlistAction = "io.github.pedrinhofps.greatspotify.playlist";
 const playlistUri = "spotify:playlist:" + "P".repeat(22);
 const albumUri = "spotify:album:" + "A".repeat(22);

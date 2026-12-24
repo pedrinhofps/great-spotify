@@ -33,7 +33,7 @@ def candidate(listing, hostname):
         return devices[index], rows[index].get("volume_percent")
 
 
-def matches(raw, media, device):
+def matches(raw, media, device, *, offset=False):
     """A URI vem exclusivamente de item. Os textos só podem vetar a operação."""
     state = parse_state(raw)
     local = media.state
@@ -54,7 +54,11 @@ def matches(raw, media, device):
             or not all(isinstance(a, dict) and isinstance(a.get("name"), str) for a in artists)
             or track.artist != ", ".join(a["name"] for a in artists)
             or not track.duration_us or type(duration) is not int or duration <= 0
-            or abs(duration - track.duration_us // 1000) > 1000 or state.position > duration):
+            or state.position > duration):
+        return None
+    difference = abs(duration - track.duration_us // 1000)
+    if difference > 1000 and not (offset and difference == 5000 and state.playing
+                                  and track.album and abs(pos // 1000 - state.position) <= 500):
         return None
     if track.album and (not isinstance(item.get("album"), dict) or item["album"].get("name") != track.album):
         return None
@@ -75,6 +79,7 @@ class LocalIdentity:
         self.listeners = set()
         self.demand = False
         self.revision = 0
+        self.alignment = self.followup = None
 
     def _source(self):
         account = self.library.account
@@ -148,6 +153,10 @@ class LocalIdentity:
         if self.key == source and not force:
             return
         self.revision += 1
+        self.alignment = None
+        if self.followup:
+            self.followup.cancel()
+            self.followup = None
         self.key = source
         if self.pending:
             self.pending.cancel()
@@ -206,11 +215,43 @@ class LocalIdentity:
                 return
             device, volume = match
 
-            def observed(reply):
-                if not valid() or not (state := matches(reply.data, self.media, device)):
+            def observed(reply, previous=None):
+                if not valid() or not (state := matches(reply.data, self.media, device, offset=True)):
                     fail(reply.error)
                     return
                 binding = LocalBinding(*source[:4], device.signature, state.track, source[4])
+                duration = reply.data["item"]["duration_ms"]
+                drift = duration - source[4].duration_us // 1000
+                if abs(drift) == 5000:
+                    # Desvio constante observado no Desktop. Exigir confirmação temporal
+                    # adicional, restrita à mesma fonte, URI, duração e dispositivo.
+                    pos, now = self.media.position_us() // 1000, self.clock()
+                    if writing:
+                        if self.alignment != (binding, drift) or self.clock() >= self.expires:
+                            fail("local")
+                            return
+                    elif previous is None:
+                        def again():
+                            self.followup = None
+                            if valid():
+                                self.api.request("GET", "/me/player", lambda r: observed(r, sample),
+                                                 scopes=READ_PLAYER, cancel=cancel, group=object())
+                            else:
+                                fail("local")
+                        sample = binding, drift, pos, state.position, now
+                        self.followup = asyncio.get_running_loop().call_later(1.25, again)
+                        return
+                    else:
+                        elapsed = (now - previous[4]) * 1000
+                        if (previous[:2] != (binding, drift) or elapsed < 1200
+                                or abs(pos - previous[2] - elapsed) > 400
+                                or abs(state.position - previous[3] - elapsed) > 400):
+                            fail("local")
+                            return
+                        self.alignment = binding, drift
+                elif previous is not None:
+                    fail("local")
+                    return
                 level = volume if (device.volume and type(volume) is int and 0 <= volume <= 100
                                    and state.volume == volume) else None
                 done(binding, state, level, "")
@@ -239,7 +280,20 @@ class LocalIdentity:
         else:
             done(None, None, None, "local")
 
+    def confirmed_state(self, raw, device):
+        binding = self()
+        if not binding:
+            return None
+        state = matches(raw, self.media, device, offset=True)
+        if state:
+            drift = raw["item"]["duration_ms"] - binding.local_track.duration_us // 1000
+            if abs(drift) <= 1000 or self.alignment == (binding, drift):
+                return state
+
     def defer_poll(self):
+        if self.followup:
+            self.followup.cancel()
+            self.followup = None
         if self.pending:
             self.pending.cancel()
             self.pending = None

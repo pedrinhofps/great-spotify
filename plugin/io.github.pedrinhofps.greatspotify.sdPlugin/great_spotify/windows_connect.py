@@ -209,9 +209,8 @@ class ConnectVolume:
     async def _confirm(self, binding, device, guard):
         # A leitura de estado já devolve o dispositivo completo. Nunca reutilizar
         # esta resposta no lugar da listagem obrigatória antes da próxima escrita.
-        from .windows_identity import matches
         raw = await self._request("", guard)
-        state = matches(raw, self.media, device)
+        state = self.identity.confirmed_state(raw, device)
         if (not state or state.track != binding.track or state.volume is None or state.volume > 100):
             raise Rejected(Result.UNCONFIRMED)
         return state.volume

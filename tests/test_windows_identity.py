@@ -108,6 +108,30 @@ class Identity(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(results[0][0])
         self.assertFalse(self.link())
 
+    async def test_duration_exception_needs_two_advancing_clocks(self):
+        f = self.f
+        f.item.update(duration_ms=95000, album={"name": "Exemplo"})
+        f.media.state = replace(f.media.state, track=replace(f.media.state.track, album="Exemplo"))
+        self.link.clock = lambda: 100
+        self.refresh()
+        self.assertFalse(self.link.offer)
+        self.assertTrue(self.link.followup)
+        def second():
+            handle = self.link.followup
+            handle._run()
+            handle.cancel()
+            f.flush()
+        self.link.clock = lambda: 101.25
+        second()
+        self.assertFalse(self.link.offer)
+        self.refresh()
+        self.link.clock = lambda: 102.50
+        f.media.position_us = lambda: 6250000
+        f.state.update(progress_ms=6250)
+        second()
+        self.assertTrue(self.link.offer)
+        self.assertIsNotNone(self.link.alignment)
+
     async def test_timeout_and_closed(self):
         self.bind()
         self.link.expires = 0
