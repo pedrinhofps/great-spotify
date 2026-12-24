@@ -134,6 +134,34 @@ class Display(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(first.handlers or second.handlers)
         self.assertFalse(self.native.sent)
 
+    async def test_expired_property_preserves_text_and_handles_restart(self):
+        class Incomplete:
+            Title = "Vídeo ao vivo"
+
+            @property
+            def Thumbnail(self):
+                raise OSError()
+
+        self.spotify.props = Incomplete()
+        self.spotify.emit("MediaProperties")
+        await settle()
+        self.send(placement("playpause", "p"))
+        await until(lambda: not self.art._jobs)
+        self.assertEqual(self.media.state.track.title, Incomplete.Title)
+        self.assertFalse(self.art.current())
+        before = self.images("p")[-1]
+        self.native.sessions = ()
+        self.native.emit("Sessions")
+        await settle()
+        self.assertNotEqual(self.images("p")[-1], before)
+        other = Session()
+        other.props.Thumbnail = picture(157)
+        self.native.sessions = (other,)
+        self.native.emit("Sessions")
+        await until(lambda: self.art.current())
+        self.assertEqual(self.media.state.track.title, other.props.Title)
+        self.assertEqual(self.native.connects, 1)
+
     async def test_missing_then_ready_without_event(self):
         self.spotify.props.Thumbnail = None
         self.spotify.emit("MediaProperties")

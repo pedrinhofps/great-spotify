@@ -111,6 +111,16 @@ def anchor(before, state, previous, sample, now, wall):
 def metadata(props):
     if not props:
         return Track(), None
-    def text(value):
-        return (value or "").strip()[:8192]
-    return Track(text(props.Title), text(props.Artist), text(props.AlbumTitle)), props.Thumbnail
+
+    def field(name):
+        try:
+            return getattr(props, name, None)
+        except OSError:
+            # A referência da miniatura pode expirar antes dos textos.
+            return None
+
+    def text(name):
+        value = field(name)
+        return value.strip()[:8192] if isinstance(value, str) else ""
+
+    return Track(text("Title"), text("Artist"), text("AlbumTitle")), field("Thumbnail")

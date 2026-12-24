@@ -127,7 +127,7 @@ async def measure(root):
         encode.clear()
         latency.clear()
         duplicates = 0
-        hits, misses, decoded = art.hits, art.misses, art.decoded
+        hits, misses, decoded, reused = art.hits, art.misses, art.decoded, art.reused
         prior = engine._frames.cache_info()
         cpu = time.process_time()
         start = clock()
@@ -139,9 +139,9 @@ async def measure(root):
         cost = time.process_time() - cpu
         hits, misses = art.hits - hits, art.misses - misses
         current = engine._frames.cache_info()
-        print(json.dumps(dict(frame_hits=current.hits - prior.hits if name != "detached" else None,
+        print(json.dumps(dict(frame_hits=current.hits - prior.hits if current.hits >= prior.hits else None,
               name=name, seconds=round(elapsed, 2), cpu=round(100 * cost / elapsed, 3),
-              png=len(encode), sent=len(sizes), duplicates=duplicates, decoded=art.decoded - decoded,
+              png=len(encode), sent=len(sizes), duplicates=duplicates, decoded=art.decoded - decoded, reused=art.reused - reused,
               hits=hits, misses=misses, cached=len(art._cache), compose=median(compose), encode=median(encode),
               bytes=median(sizes), first=round(1000 * (arrivals[0] - start), 2)
               if sizes and not exercise else None, median=median(latency),
@@ -177,7 +177,7 @@ async def measure(root):
                     raise TimeoutError("Troca sem capa.")
                 await asyncio.sleep(.002)
             await asyncio.sleep(.045)
-            if last["playpause"] < start:
+            if last.get("playpause", 0) < start or not art._cache[media.state.track.art_url][1]:
                 raise RuntimeError("Quadro ausente.")
             latency.append((last["playpause"] - start) * 1000)
 
@@ -186,8 +186,9 @@ async def measure(root):
             start = clock()
             volume.provider("internal").set((n + 1) / 100, n % 5 == 0)
             await asyncio.sleep(.06)
-            if last["volumeup"] >= start:
-                latency.append(1000 * (last["volumeup"] - start))
+            if last["volumeup"] < start:
+                raise RuntimeError("Quadro de volume ausente.")
+            latency.append(1000 * (last["volumeup"] - start))
 
     def detach():
         native.sessions = ()
