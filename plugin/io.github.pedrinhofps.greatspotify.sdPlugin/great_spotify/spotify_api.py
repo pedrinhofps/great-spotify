@@ -43,7 +43,8 @@ class Request:
 class SpotifyApi:
     """Retorna resultados no laço GLib. O cache é optativo, curto e somente em memória."""
 
-    def __init__(self, session, http: Http, clock=time.monotonic):
+    def __init__(self, session, http: Http, clock=time.monotonic, *, scheduler=GLib):
+        self.scheduler = scheduler
         self.session, self.http, self.clock = session, http, clock
         self.pending = deque()
         self.active = set()
@@ -124,7 +125,7 @@ class SpotifyApi:
 
         def cancelled():
             # Gio chama handlers de cancelamento de modo síncrono. Desligue-os depois do retorno.
-            GLib.idle_add(self._cancel_listener, request, subscriber)
+            self.scheduler.idle_add(self._cancel_listener, request, subscriber)
 
         handler = cancel.connect(cancelled)
         request.listeners[subscriber] = cancel, handler, deliver
@@ -152,7 +153,7 @@ class SpotifyApi:
             request.timer = None
             self._attempt(request)
             return GLib.SOURCE_REMOVE
-        request.timer = GLib.timeout_add(max(1, round(delay * 1000)), resume)
+        request.timer = self.scheduler.timeout_add(max(1, round(delay * 1000)), resume)
 
     def _attempt(self, request, rejected=None):
         if request not in self.active:
@@ -228,7 +229,7 @@ class SpotifyApi:
         if self.reads.get(request.key()) is request:
             self.reads.pop(request.key())
         if request.timer is not None:
-            GLib.source_remove(request.timer)
+            self.scheduler.source_remove(request.timer)
             request.timer = None
         request.cancel.cancel()
         listeners, request.listeners = request.listeners, {}
@@ -301,12 +302,12 @@ class SpotifyApi:
 
     def _schedule_expiry(self):
         if self.cache_timer is not None:
-            GLib.source_remove(self.cache_timer)
+            self.scheduler.source_remove(self.cache_timer)
             self.cache_timer = None
         if self.cache:
             deadline = min(stamp + ttl for stamp, ttl, _ in self.cache.values())
             delay = max(1, ceil((deadline - self.clock()) * 1000))
-            self.cache_timer = GLib.timeout_add(delay, self._expire_cache)
+            self.cache_timer = self.scheduler.timeout_add(delay, self._expire_cache)
 
     def _expire_cache(self):
         self.cache_timer = None
