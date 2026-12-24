@@ -16,7 +16,7 @@ gi.require_foreign("cairo")
 from gi.repository import Pango, PangoCairo
 
 from .appearance import Appearance, BACKGROUNDS, ImageLayer
-from .artwork import ArtworkImage
+from .services import ArtworkImage
 from .control_visual import ControlFrame, Feedback
 from .visual_assets import AssetStore, png_bytes, svg_surface
 

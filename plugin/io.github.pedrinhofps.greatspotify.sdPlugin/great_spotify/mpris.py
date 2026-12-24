@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum, auto
 from typing import Protocol
 
+from .services import CommandResult, Completion
 from .mpris_state import (
     CONTROL_FLAGS, OPTIONAL_WRITES, PREFIX, PROPERTIES, SPOTIFY, Capabilities,
     Loop, MediaState, Playback, Track, is_spotify, normalize, signed_time,
@@ -31,29 +32,6 @@ class Failure(Enum):
     OTHER = auto()
 
 
-class CommandResult(str, Enum):
-    ACCEPTED = "Comando aceito pelo Spotify."
-    CONFIRMED = "Alteração confirmada pelo Spotify."
-    UNAVAILABLE = "Spotify indisponível."
-    UNSUPPORTED = "O Spotify não oferece este controle no estado atual."
-    INVALID = "Valor inválido para o controle solicitado."
-    BUSY = "Aguarde a conclusão do comando em andamento."
-    STALE = "O Spotify ou a faixa mudou durante o comando."
-    DENIED = "O Spotify recusou a alteração por falta de permissão."
-    TIMEOUT = "O Spotify não respondeu no tempo esperado."
-    FAILED = "Não foi possível executar o comando no Spotify."
-    UNCONFIRMED = "O Spotify não confirmou a alteração solicitada."
-    UNKNOWN_STATE = "O Spotify não informou um estado válido para este controle."
-    QUEUE_FULL = "A fila de controle do Spotify está cheia."
-    NO_POSITION = "A posição da faixa está indisponível."
-    NO_MEDIA = "O Spotify não informou uma faixa para reiniciar."
-    NO_MEMORY = "Nenhum volume anterior foi memorizado para este Spotify."
-    RESTORE_OUT_OF_RANGE = "O volume memorizado está fora da faixa de restauração."
-    SETTINGS = "A versão da configuração desta ação é incompatível."
-    AT_LIMIT = "O volume já está no limite configurado."
-    CANCELLED = "A sessão de controle do Spotify foi encerrada."
-
-
 @dataclass(frozen=True)
 class Interface:
     methods: frozenset[str]
@@ -61,7 +39,6 @@ class Interface:
 
 
 Reply = Callable[[object, Failure | None], None]
-Completion = Callable[[CommandResult], None]
 Cancel = Callable[[], None]
 Schedule = Callable[[int, Callable[[], None]], Cancel]
 

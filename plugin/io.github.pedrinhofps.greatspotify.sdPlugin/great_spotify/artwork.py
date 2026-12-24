@@ -21,9 +21,9 @@ from gi.repository import Gio, GLib
 
 from .visual_assets import MAX_INPUT, PNG, decode_image
 
-CDN_HOSTS = frozenset({"i.scdn.co", "image-cdn-ak.spotifycdn.com", "image-cdn-fa.spotifycdn.com"})
-CDN_PATH = re.compile(r"/image/[a-fA-F0-9]{24,128}")
-MOSAIC_PATH = re.compile(r"/(?:60|300|640)/[a-fA-F0-9]{160}")
+from .services import ArtworkImage
+from .spotify_models import spotify_artwork_url
+
 LOCAL_NAME = re.compile(r"[A-Za-z0-9_-]{1,96}\.(?:png|jpe?g|webp)", re.IGNORECASE)
 FIREFOX_NAME = re.compile(r"[0-9]{1,12}_[0-9]{1,12}\.png")
 COVER_EDGE = 384
@@ -42,12 +42,6 @@ class ArtworkSource:
         return not self.local or self.browser_cache is not None
 
 
-@dataclass(frozen=True)
-class ArtworkImage:
-    surface: cairo.ImageSurface
-    intact: bool = False
-
-
 def cover_directory() -> Path:
     cache = Path(os.environ.get("XDG_CACHE_HOME", ""))
     if not cache.is_absolute():
@@ -61,22 +55,6 @@ def _firefox_caches() -> tuple[Path, Path]:
     if not config.is_absolute():
         config = home / ".config"
     return (config / "mozilla/firefox/firefox-mpris", home / ".mozilla/firefox/firefox-mpris")
-
-
-def spotify_artwork_url(url: object) -> str:
-    if not isinstance(url, str) or not 0 < len(url) < 2048 or any(ord(c) < 33 for c in url):
-        return ""
-    try:
-        parsed = urlsplit(url)
-        host = parsed.hostname
-        if (parsed.scheme == "https" and not parsed.query and not parsed.fragment
-                and parsed.netloc.lower() in (host, f"{host}:443")
-                and ((host in CDN_HOSTS and CDN_PATH.fullmatch(parsed.path))
-                     or (host == "mosaic.scdn.co" and MOSAIC_PATH.fullmatch(parsed.path)))):
-            return f"https://{host}{parsed.path}"
-    except ValueError:
-        pass
-    return ""
 
 
 def cover_source(url: str, directory: Path) -> ArtworkSource | None:

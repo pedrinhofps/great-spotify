@@ -3,7 +3,7 @@
 from functools import lru_cache
 
 from .appearance import Appearance, plain_text
-from .artwork import ArtworkImage
+from .services import ArtworkImage
 from .mpris_state import MediaState, Playback, Track
 from .render import MusicState, NowPlayingFrame, PROGRESS_STEPS
 from .visual_assets import svg_surface

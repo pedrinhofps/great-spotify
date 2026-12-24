@@ -1,6 +1,5 @@
 """Transporte assíncrono de JSON. Diagnósticos usam códigos fixos, sem conteúdo remoto."""
 
-from dataclasses import dataclass, field
 from datetime import timezone
 from email.utils import parsedate_to_datetime
 import json
@@ -11,21 +10,12 @@ import gi
 gi.require_version("Soup", "3.0")
 from gi.repository import Gio, GLib, Soup
 
-ACCOUNTS = "https://accounts.spotify.com"
-API = "https://api.spotify.com"
+from .spotify_models import ACCOUNTS, API, HttpResult
+
 HTTP_STATUS = {400: "invalid_request", 401: "unauthorized", 403: "forbidden",
                404: "not_found", 408: "timeout", 504: "timeout", 429: "rate_limited"}
 MAX_RESPONSE = 1024 * 1024
 MAX_TOKEN_RESPONSE = 32 * 1024
-
-
-@dataclass(frozen=True)
-class HttpResult:
-    data: object = field(default=None, repr=False)
-    error: str = ""
-    retry_after: float | None = None
-    cache_seconds: int | None = None
-    status: int | None = None
 
 
 def retry_after(value, now=time.time):

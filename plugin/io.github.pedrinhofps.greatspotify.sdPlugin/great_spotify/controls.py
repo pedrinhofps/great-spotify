@@ -4,7 +4,7 @@ from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
 
-from .mpris import CommandResult, Completion, MprisService
+from .services import CommandResult, Completion, Media
 from .mpris_state import SPOTIFY, MediaState
 from .settings import (
     ACTION_PREFIX, MuteOptions, PreviousMode, PreviousOptions, RepeatOptions,
@@ -39,7 +39,7 @@ class Intent:
 class PlaybackControls:
     """Mantém a ordem dos eventos aceitos e resolve cada operação sobre estado recente."""
 
-    def __init__(self, media: MprisService, memory: VolumeMemory) -> None:
+    def __init__(self, media: Media, memory: VolumeMemory) -> None:
         self.media = media
         self.memory = memory
         self._pending: deque[Intent] = deque()

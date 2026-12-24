@@ -9,7 +9,7 @@ from gi.repository import Gio, GLib
 
 from .appearance import plain_text
 from .spotify_catalog import ITEM_PAGE, PRIVATE, SpotifyCatalog, nonnegative, typed_uri
-from .spotify_http import HttpResult
+from .spotify_models import HttpResult
 from .spotify_library import ACCOUNT_ID, track_uri
 from .mpris_state import Playback, SPOTIFY
 

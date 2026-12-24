@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 import re
 
 from .appearance import Appearance, color, number, plain_text
-from .artwork import ArtworkImage
+from .services import ArtworkImage
 from .mpris_state import Loop, MediaState, Playback, Track
 
 KIND = "widekey"

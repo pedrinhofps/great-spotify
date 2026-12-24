@@ -5,58 +5,19 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 import json
 from math import ceil
-import re
 import time
-from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from gi.repository import Gio, GLib
 
 from .spotify_credentials import SCOPES
-from .spotify_http import API, HttpResult
+from .spotify_models import API, HttpResult, make_url, next_query
+from .services import Http
 
-PATH = re.compile(r"/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+){0,7}")
-PARAMETER = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
 MAX_QUEUE = 24
 MAX_ACTIVE = 4
 MAX_CACHE = 16
 MAX_WAIT = 8
 MAX_REQUEST = 32768
-MAX_QUERY = 8192
-PAGE_PARAMETERS = frozenset({"offset", "limit", "after", "before"})
-
-
-def make_url(path, query):
-    if not isinstance(path, str) or len(path) > 256 or not PATH.fullmatch(path):
-        raise ValueError("Endpoint inválido.")
-    if query is None:
-        query = {}
-    if not isinstance(query, dict) or len(query) > 24:
-        raise ValueError("Consulta inválida.")
-    for key, value in query.items():
-        if (not isinstance(key, str) or not PARAMETER.fullmatch(key)
-                or type(value) not in (str, int) or len(str(value)) > 4096
-                or any(ord(char) < 32 or ord(char) == 127 for char in str(value))):
-            raise ValueError("Parâmetro inválido.")
-    parameters = urlencode(sorted(query.items()))
-    if len(parameters) > MAX_QUERY:
-        raise ValueError("Consulta excede o limite.")
-    return API + "/v1" + path + ("?" + parameters if parameters else "")
-
-
-def next_query(url, path, initial):
-    if not isinstance(url, str) or len(url) > MAX_QUERY or any(ord(char) < 32 for char in url):
-        raise ValueError("Página inválida.")
-    target = urlsplit(url)
-    if target.scheme != "https" or target.netloc != "api.spotify.com" or target.path != "/v1" + path or target.fragment:
-        raise ValueError("Página de origem inesperada.")
-    pairs = parse_qsl(target.query, keep_blank_values=True, strict_parsing=True,
-                      max_num_fields=24, errors="strict")
-    params = dict(pairs)
-    fixed = {k: str(v) for k, v in (initial or {}).items() if k not in PAGE_PARAMETERS}
-    if len(pairs) != len(params) or {k: v for k, v in params.items() if k not in PAGE_PARAMETERS} != fixed:
-        raise ValueError("Parâmetros de página inválidos.")
-    make_url(path, params)
-    return params
 
 
 @dataclass(eq=False)
@@ -82,8 +43,8 @@ class Request:
 class SpotifyApi:
     """Retorna resultados no laço GLib. O cache é optativo, curto e somente em memória."""
 
-    def __init__(self, session, http, clock=time.monotonic):
-        self.session, self.http, self.clock = session, http, clock
+    def __init__(self, session, http: Http, clock=time.monotonic):
+        self.session, self.http, self.clock = session, http: Http, clock
         self.pending = deque()
         self.active = set()
         self.reads = {}

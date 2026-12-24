@@ -9,7 +9,8 @@ from urllib.parse import urlencode
 from gi.repository import Gio, GLib
 
 from .spotify_credentials import ConnectionConfig, ConnectionFile, REFRESH_LIFETIME, SCOPES, SecretVault, Tokens, client_id
-from .spotify_http import ACCOUNTS, API
+from .spotify_models import ACCOUNTS, API
+from .services import Http, Vault
 from .spotify_pkce import Authorization, REDIRECT_URI
 
 STATUS = {
@@ -54,7 +55,7 @@ STATUS = {
 
 
 class SpotifySession:
-    def __init__(self, http, config=None, vault=None, authorize=Authorization, clock=time.time,
+    def __init__(self, http: Http, config=None, vault: Vault | None = None, authorize=Authorization, clock=time.time,
                  monotonic=time.monotonic):
         self.http = http
         self.file = config if config is not None else ConnectionFile()

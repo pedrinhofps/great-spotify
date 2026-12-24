@@ -5,9 +5,7 @@ import re
 from urllib.parse import urlsplit
 
 from .appearance import plain_text
-from .artwork import spotify_artwork_url
-from .spotify_api import next_query
-from .spotify_http import HttpResult
+from .spotify_models import HttpResult, next_query, spotify_artwork_url
 
 CONTENT_URI = re.compile(r"spotify:(playlist|album|track):([a-zA-Z0-9]{22})")
 CONTENT_LINK = re.compile(r"/(?:intl-[a-zA-Z]{2}(?:-[a-zA-Z]{2})?/)?(playlist|album|track)/([a-zA-Z0-9]{22})/?")

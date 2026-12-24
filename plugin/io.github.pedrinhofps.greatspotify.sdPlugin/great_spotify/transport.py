@@ -10,7 +10,7 @@ gi.require_version("Soup", "3.0")
 from gi.repository import Gio, GLib, Soup
 
 from .controls import PlaybackControls
-from .mpris import MprisService
+from .services import Media
 from .protocol import MAX_PACKET_BYTES
 from .render import VisualEngine
 from .runtime import HostSession
@@ -21,7 +21,7 @@ LOG = logging.getLogger(__name__)
 class SoupHost:
     def __init__(
         self, port: int, uuid: str, manifest: dict, on_close: Callable[[], None],
-        *, media: MprisService | None = None, controls: PlaybackControls | None = None,
+        *, media: Media | None = None, controls: PlaybackControls | None = None,
         visual: VisualEngine | None = None, lcd_enabled: bool = False, spotify=None, library=None, playlists=None,
     ) -> None:
         self.url = f"ws://127.0.0.1:{port}/"

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from gi.repository import Gio
 
 from .mpris_state import Playback, is_spotify
-from .spotify_http import HttpResult
+from .spotify_models import HttpResult
 
 READ = frozenset({"user-library-read"})
 WRITE = frozenset({"user-library-modify"})

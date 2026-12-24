@@ -50,6 +50,13 @@ def main(argv: list[str]) -> int:
         print("Dependências do Great Spotify disponíveis.")
         return 0
 
+    from .services import Unavailable, platform
+    try:
+        platform().require("media")
+    except Unavailable as error:
+        print(error, file=sys.stderr)
+        return 1
+
     from gi.repository import GLib
 
     from .controls import PlaybackControls

@@ -21,7 +21,7 @@ from .control_visual import (LABELS, VOLUME_KEYS, ControlFrame, ControlVisual, F
                              sample_control, state_index)
 from .like_visual import ERRORS as LIKE_ERRORS, LIKE_DEFAULT, example as like_example, snapshot as like_snapshot
 from .lcd import MODELS, SquarePlacement, WidePlacement, compatible_grid
-from .mpris import CommandResult, MprisService
+from .services import CommandResult, Covers, Media
 from .mpris_state import Loop, MediaState, Playback, PREFIX
 from .now_playing import PLAY_DEFAULT, SAMPLE_STATES, music_state, play_frame, sample_cover, sample_frame
 from .personal_commands import PersonalCommands
@@ -35,7 +35,7 @@ from .settings import ACTION_PREFIX, MAX_REVISION, Settings, VolumeOptions, read
 from .spotify_library import LABELS as LIBRARY_LABELS, READ, TOGGLE, target_for
 from .spotify_catalog import COLLABORATIVE, MAX_BROWSE_OFFSET, PRIVATE, SAVED, content_uri, typed_uri
 from .spotify_credentials import SCOPES, client_id
-from .spotify_http import HttpResult
+from .spotify_models import HttpResult
 from .spotify_playlists import LABELS as PLAYLIST_LABELS, PLAY, READ_PLAYER, error_state
 from .visual_assets import MAX_UPLOAD, PNG, InvalidImage
 from .wide import KIND as WIDE_KIND, MOTION_MS, WideFrame, WideMotion, WideOptions, WideStyle, advances, example, project
@@ -130,11 +130,11 @@ class HostSession:
         send: Callable[[dict], bool],
         on_press: Callable[[str, ActionContext], None] | None = None,
         *,
-        media: MprisService | None = None,
+        media: Media | None = None,
         controls: PlaybackControls | None = None,
         visual: VisualEngine | None = None,
         lcd_enabled: bool = False,
-        artwork: Artwork | None = None,
+        artwork: Covers | None = None,
         clock: Callable[[], float] = time.monotonic,
         spotify=None,
         library=None,
