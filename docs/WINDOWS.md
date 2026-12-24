@@ -2,6 +2,29 @@
 
 Prova de desenvolvimento local. A distribuição 1.0.1 continua exclusiva do Linux. A prova compõe imagens com dados fictícios e termina. A leitura GSMTC é opcional. O executável não inicia o plugin, os hosts nem o Spotify.
 
+## Volume experimental 8D
+
+Aumentar, Diminuir e Silenciar têm **Método de controle de volume** no inspector Windows. A configuração de cada instância usa volumeMethod. O padrão internal solicita o nível do Spotify. O mixer exige seleção explícita de mixer. Uma falha preserva a escolha. A entrada final do Windows ainda está bloqueada e o método interno **não está disponível para uso pessoal**. Linux mantém MPRIS.
+
+- **Spotify — Volume interno** requer internet, Premium, uma sessão compartilhada e vínculo autenticado deste computador. A 8D fornece o adaptador e testes. A 8F ainda deve fornecer OAuth PKCE, cofre, transporte e prova de localidade. O [estado](https://developer.spotify.com/documentation/web-api/reference/get-information-about-the-users-current-playback) e os [dispositivos](https://developer.spotify.com/documentation/web-api/reference/get-a-users-available-devices) exigem user-read-playback-state. O [PUT de volume](https://developer.spotify.com/documentation/web-api/reference/set-volume-for-users-playback) exige user-modify-playback-state. Enviar sempre device_id e volume_percent. Conferir novamente após 204.
+- Injetar a SpotifyApi compartilhada com AsyncScheduler e um resolvedor sem argumentos em media_runtime(api=..., resolve=...). O resolvedor retorna LocalBinding atual ou None. Exigir prova da conta e do dispositivo local vinculados ao dono e à geração GSMTC e à faixa, independentemente do que o usuário configurou no host. Nome, tipo, atividade e posição não provam a associação. Não restaurar o vínculo a partir da memória de mudo. Sem transferência de reprodução. Identidade nova exige prova nova.
+- Uma fila de 256 intenções compartilha teclado do painel e dials. Agregação inicial em 35 ms e cadência de início de lotes Web de pelo menos 200 ms na sequência. Aplicar passos em ordem, inclusive inversões e limites diferentes. Mudo é uma barreira. Uma alteração usa duas consultas antes do PUT e duas depois. Um resultado divergente fica sem confirmação. Um erro de rede não repete a escrita. A fila da API controla renovação e [Retry-After](https://developer.spotify.com/documentation/web-api/concepts/rate-limits). Reconciliação periódica enquanto há consumidores. A leitura anterior não elimina a corrida com alterações externas posteriores ao envio.
+- **Windows — Mixer individual** funciona sem OAuth. Apenas ISimpleAudioVolume da sessão Spotify inequívoca. MTA, eventos e descoberta das saídas de renderização ativas, com revalidação do processo e sessão. Cliente tradicional na pasta convencional ou família Store prevista. Sem fallback para endpoint. Nível independente do mudo. Restaurar valor fixo antes de reativar. Memória separada da interna por método e destino.
+- O volume do cliente local pode aparecer em [UI Automation](https://learn.microsoft.com/dotnet/framework/ui-automation/ui-automation-support-for-the-slider-control-type). O ensaio com o Desktop não confirmou passo de um ponto, apesar de RangeValue gravável. Sem backend UIA, cliques, teclas ou controle da janela. [GSMTC](https://learn.microsoft.com/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession) não disponibiliza volume.
+
+### Provas opt-in
+
+Em ambiente preparado conforme abaixo, rodar scripts/windows_lab.py com a tarefa indicada e a pasta do laboratório. Manter MTA antes da pilha gráfica. A tarefa read-media agora também abre a descoberta do mixer em perfil descartável, sem escrita. Não instala nada.
+
+| Tarefa | Escopo |
+|---|---|
+| test | Regressão com dublês e HTTP em 127.0.0.1, sem credenciais reais |
+| bursts | Cem lotes em servidor Connect de teste, em dez pares por tamanho |
+| audio | WASAPI em modo compartilhado, GUIDs novos, NOPERSIST e buffer SILENT. Comandos exclusivos da instância sintética do próprio PID. Confere outra sessão, saídas e sessões preexistentes em leitura antes e depois. Interferência externa pode invalidar a prova. |
+| synthetic | Comandos SMTC limitados ao produtor próprio conforme a seção 8C |
+
+Cada linha de batches traz eventos, passos, escritas, requisições HTTP, percentual inicial, esperado, confirmado, tempo até retorno do setter ou recepção do PUT e tempo até confirmação em ms. Sem medição acústica. scripts/windows_slider_lab.ps1 usa um provedor WPF isolado em PowerShell STA. scripts/probe_volume_uia.ps1 somente lê a janela do Spotify tradicional e requer autorização para inspeção pessoal. Nenhuma dessas fixtures é instalada ou incorporada à entrada do plugin.
+
 ## Reprodução
 
 Use Windows 11 x64, CPython 3.10+ com biblioteca padrão, Node.js atual para os testes JS, curl e tar do Windows. Execute na raiz do repositório de produto. O diretório de desenvolvimento precisa ser novo, local e ASCII, com espaço para os arquivos compactados, o ambiente e o pacote. O script cria o ambiente em disco, sem modificar PATH permanente ou registrar fontes. Em PowerShell, interrompa se algum comando retornar erro.
