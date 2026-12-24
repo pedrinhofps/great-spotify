@@ -2,13 +2,12 @@
 
 from contextlib import contextmanager
 from copy import deepcopy
-import fcntl
+from . import storage
 import json
 import logging
 import os
 from pathlib import Path
 import stat
-from tempfile import NamedTemporaryFile
 
 from .appearance import ASSET_ID
 from .personalization import (MAX_DOCUMENT, VERSION, PersonalizationError, asset_refs, name,
@@ -89,7 +88,7 @@ class FutureStore(PersonalizationError):
 
 
 def read_file(path, limit):
-    with os.fdopen(os.open(path, os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as source:
+    with storage.read_binary(path) as source:
         require(stat.S_ISREG(os.fstat(source.fileno()).st_mode))
         data = source.read(limit + 1)
     require(len(data) <= limit, "O arquivo excede o limite de tamanho.")
@@ -146,21 +145,11 @@ class PersonalStore:
     def locked(self):
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         require(not self.directory.is_symlink(), "Diretório de personalização inválido.")
-        lock = os.open(self.directory / ".personalizacao.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-        with os.fdopen(lock, "wb") as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
+        with storage.locked(self.directory / ".personalizacao.lock"):
             yield
 
     def _write(self, path: Path, data: bytes):
-        with NamedTemporaryFile(dir=self.directory, delete=False) as staged:
-            temporary = Path(staged.name)
-            try:
-                staged.write(data)
-                staged.flush()
-                os.fsync(staged.fileno())
-                temporary.replace(path)
-            finally:
-                temporary.unlink(missing_ok=True)
+        storage.atomic_bytes(path, data)
 
     @staticmethod
     def _encode(data):
@@ -190,11 +179,7 @@ class PersonalStore:
                     self._write(self.path, encoded)
             self.data, self.status = new, "ok"
             try:
-                fd = os.open(self.directory, os.O_DIRECTORY | os.O_NOFOLLOW)
-                try:
-                    os.fsync(fd)
-                finally:
-                    os.close(fd)
+                storage.sync_directory(self.directory)
             except OSError:
                 LOG.warning("Não foi possível sincronizar o diretório de personalização.")
             return new

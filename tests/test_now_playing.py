@@ -209,9 +209,18 @@ class CoverLoading(unittest.TestCase):
         sibling = self.root.parent / "fora.png"
         sibling.write_bytes(path.read_bytes())
         symbolic, hardened = self.root / "simb.png", self.root / "hard.png"
-        symbolic.symlink_to(sibling)
         os.link(sibling, hardened)
-        for link in (symbolic, hardened):
+        links = [hardened]
+        try:
+            symbolic.symlink_to(sibling)
+        except OSError as error:
+            if getattr(error, "winerror", None) != 1314:
+                raise
+            # Sem privilégio de criar symlinks, exercitar rejeição de reparse points
+            # no teste Windows isolado. A leitura de hardlink continua obrigatória.
+        else:
+            links.append(symbolic)
+        for link in links:
             with self.assertRaises((OSError, ValueError)):
                 load_artwork(cover_source(link.as_uri(), self.root), self.root, Gio.Cancellable())
         path.write_bytes(SPLIT)
@@ -231,6 +240,7 @@ class CoverLoading(unittest.TestCase):
         with patch("great_spotify.artwork._read_https", return_value=png_bytes(decode_image(SPLIT))):
             self.assertTrue(load_artwork(source, self.root, Gio.Cancellable()).intact)
 
+    @unittest.skipUnless(os.name == "posix", "Cache Firefox MPRIS e donos POSIX")
     def test_browser_thumbnail_is_intact_and_limited_to_the_known_cache(self):
         config = self.root.parent.parent / "config"
         cache = config / "mozilla/firefox/firefox-mpris"

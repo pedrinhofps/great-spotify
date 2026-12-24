@@ -44,7 +44,7 @@ class SpotifyApi:
     """Retorna resultados no laço GLib. O cache é optativo, curto e somente em memória."""
 
     def __init__(self, session, http: Http, clock=time.monotonic):
-        self.session, self.http, self.clock = session, http: Http, clock
+        self.session, self.http, self.clock = session, http, clock
         self.pending = deque()
         self.active = set()
         self.reads = {}

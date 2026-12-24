@@ -346,7 +346,9 @@ class WideArtwork(unittest.TestCase):
             self.assertEqual(loader.call_count, 2)
 
     def test_one_worker_and_cache_entry_per_url_across_surfaces(self):
-        directory = Path("/tmp/gs-cover-fixture")
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        directory = Path(temp.name)
         first, second = (directory / name for name in ("first.png", "second.png"))
         artwork = sample_cover()
         loader = Mock(return_value=artwork)

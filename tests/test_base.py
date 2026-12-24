@@ -372,6 +372,9 @@ class EnvironmentTests(unittest.TestCase):
                 self.assertEqual(mode & 0o777, 0o755)
                 package.extractall(root / "isolado")
             launcher = root / "isolado" / prefix / "run-plugin"
+            if os.name == "nt":
+                self.assertTrue(launcher.read_bytes().startswith(b"#!/bin/sh\n"))
+                return  # Execução do launcher POSIX é exercitada no Linux.
             launcher.chmod(mode & 0o777)
             result = subprocess.run([str(launcher), "--diagnostico"], cwd=root, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)

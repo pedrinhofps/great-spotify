@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import os
+from . import storage
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -16,10 +17,7 @@ class VolumeMemory:
 
     @classmethod
     def local(cls):
-        state_home = Path(os.environ.get("XDG_STATE_HOME", ""))
-        if not state_home.is_absolute():
-            state_home = Path.home() / ".local" / "state"
-        return cls(state_home / "great-spotify")
+        return cls(storage.directory("state"))
 
     def _read_document(self) -> dict:
         try:

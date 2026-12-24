@@ -22,6 +22,7 @@ from .control_visual import (LABELS, VOLUME_KEYS, ControlFrame, ControlVisual, F
 from .like_visual import ERRORS as LIKE_ERRORS, LIKE_DEFAULT, example as like_example, snapshot as like_snapshot
 from .lcd import MODELS, SquarePlacement, WidePlacement, compatible_grid
 from .services import CommandResult, Covers, Media
+from .scheduling import Scheduler
 from .mpris_state import Loop, MediaState, Playback, PREFIX
 from .now_playing import PLAY_DEFAULT, SAMPLE_STATES, music_state, play_frame, sample_cover, sample_frame
 from .personal_commands import PersonalCommands
@@ -139,7 +140,9 @@ class HostSession:
         spotify=None,
         library=None,
         playlists=None,
+        scheduler: Scheduler | None = None,
     ) -> None:
+        self.scheduler = scheduler if scheduler is not None else GLib
         self.actions = {action["UUID"] for action in manifest["Actions"]}
         self.version = manifest["Version"]
         self.send = send
@@ -168,8 +171,8 @@ class HostSession:
         self.visual = visual
         self.artwork = artwork if artwork is not None else Artwork()
         self.artwork.on_change = self._artwork_changed
-        self.progress_source: int | None = None
-        self.effect_source: int | None = None
+        self.progress_source: object | None = None
+        self.effect_source: object | None = None
         self.progress_interval = PROGRESS_MS
         self.wide_previews: dict[str, tuple[WideOptions, WideStyle, MediaState, WideFrame]] = {}
         self.cancel_wide_updates = None
@@ -218,17 +221,17 @@ class HostSession:
             self.playlists.targets.clear()
             self.playlists.reset()
         if self.playlist_idle is not None:
-            GLib.source_remove(self.playlist_idle)
+            self.scheduler.source_remove(self.playlist_idle)
             self.playlist_idle = None
         if self.library_idle is not None:
-            GLib.source_remove(self.library_idle)
+            self.scheduler.source_remove(self.library_idle)
             self.library_idle = None
         if self.library is not None:
             self.library.set_targets(())
         if self.personal is not None:
             self.personal.candidates.clear()
         if self._theme_idle is not None:
-            GLib.source_remove(self._theme_idle)
+            self.scheduler.source_remove(self._theme_idle)
             self._theme_idle = None
         self._theme_dirty.clear()
         self.control_previews.clear()
@@ -241,7 +244,7 @@ class HostSession:
             self.cancel_wide_updates()
             self.cancel_wide_updates = None
         if self.wide_idle is not None:
-            GLib.source_remove(self.wide_idle)
+            self.scheduler.source_remove(self.wide_idle)
             self.wide_idle = None
         self.artwork.request()
         self._stop_progress()
@@ -627,7 +630,7 @@ class HostSession:
 
     def _queue_playlist_update(self):
         if self.connected and self.playlist_idle is None:
-            self.playlist_idle = GLib.idle_add(self._playlist_changed)
+            self.playlist_idle = self.scheduler.idle_add(self._playlist_changed)
 
     def _playlist_changed(self):
         self.playlist_idle = None
@@ -748,14 +751,14 @@ class HostSession:
 
     def _schedule_effects(self) -> None:
         if self.effect_source is not None:
-            GLib.source_remove(self.effect_source)
+            self.scheduler.source_remove(self.effect_source)
             self.effect_source = None
         now = self.clock()
         deadlines = [binding.effect.next_change(now) or now for binding in self.contexts.values()
                      if binding.effect is not None]
         if self.connected and deadlines:
             delay = max(1, round((min(deadlines) - now) * 1000))
-            self.effect_source = GLib.timeout_add(delay, self._effect_tick)
+            self.effect_source = self.scheduler.timeout_add(delay, self._effect_tick)
 
     def _effect_tick(self) -> bool:
         self.effect_source = None
@@ -986,7 +989,7 @@ class HostSession:
 
     def _queue_library_update(self):
         if self.connected and self.library_idle is None:
-            self.library_idle = GLib.idle_add(self._library_changed)
+            self.library_idle = self.scheduler.idle_add(self._library_changed)
 
     def _library_changed(self):
         self.library_idle = None
@@ -1072,7 +1075,7 @@ class HostSession:
 
     def _queue_wide_update(self):
         if self.wide_idle is None:
-            self.wide_idle = GLib.idle_add(self._wide_changed)
+            self.wide_idle = self.scheduler.idle_add(self._wide_changed)
 
     def _wide_changed(self):
         self.wide_idle = None
@@ -1141,11 +1144,11 @@ class HostSession:
             self._stop_progress()
         if interval and self.progress_source is None:
             self.progress_interval = interval
-            self.progress_source = GLib.timeout_add(interval, self._progress_tick)
+            self.progress_source = self.scheduler.timeout_add(interval, self._progress_tick)
 
     def _stop_progress(self) -> None:
         if self.progress_source is not None:
-            GLib.source_remove(self.progress_source)
+            self.scheduler.source_remove(self.progress_source)
             self.progress_source = None
 
     def _progress_tick(self) -> bool:
@@ -1442,7 +1445,7 @@ class HostSession:
                     binding.themed = effective
                     self._theme_dirty.add(context_id)
             if self._theme_dirty and self._theme_idle is None:
-                self._theme_idle = GLib.idle_add(self._repaint_theme)
+                self._theme_idle = self.scheduler.idle_add(self._repaint_theme)
         if (service.store.data["revision"] != revision or response.get("copied")
                 or response.get("selected") or response.get("applied")):
             for inspector in tuple(self.visual_inspectors):

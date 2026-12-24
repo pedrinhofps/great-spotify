@@ -1,6 +1,7 @@
 """Ações através do HostSession com relógio e D-Bus simulados."""
 
 from itertools import permutations
+import os
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -333,8 +334,9 @@ class PlaybackTests(unittest.TestCase):
             self.bus.emit(Volume=0.0)
             self.bus.emit(Volume=0.0)
             save.assert_called_once_with(0.42)
-        self.assertEqual(self.memory.path.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(self.memory.path.parent.stat().st_mode & 0o777, 0o700)
+        if os.name == "posix":
+            self.assertEqual(self.memory.path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(self.memory.path.parent.stat().st_mode & 0o777, 0o700)
         self.host.disconnect()
         self.media.stop()
         self.connect_session()

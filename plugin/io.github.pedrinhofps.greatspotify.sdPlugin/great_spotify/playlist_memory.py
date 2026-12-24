@@ -3,6 +3,7 @@
 from hashlib import sha256
 import json
 import os
+from . import storage
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import time
@@ -22,10 +23,7 @@ class PlaylistMemory:
 
     @classmethod
     def local(cls):
-        home = Path(os.environ.get("XDG_STATE_HOME", ""))
-        if not home.is_absolute():
-            home = Path.home() / ".local" / "state"
-        return cls(home / "great-spotify" / "playlist-positions.json")
+        return cls(storage.directory("state") / "playlist-positions.json")
 
     def bind(self, account):
         key = sha256(account.encode()).hexdigest()

@@ -15,6 +15,8 @@ PACKAGE_FILES = (
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "great_spotify/__init__.py",
+    "great_spotify/scheduling.py",
+    "great_spotify/storage.py",
     "great_spotify/services.py",
     "great_spotify/spotify_models.py",
     "great_spotify/__main__.py",

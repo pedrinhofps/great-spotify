@@ -10,10 +10,13 @@ import tempfile
 from threading import Thread
 import time
 
+from . import storage
 import gi
 from gi.repository import Gio, GLib
 
 try:
+    if os.name == "nt":
+        raise ImportError
     gi.require_version("Secret", "1")
     from gi.repository import Secret
 except (ImportError, ValueError):
@@ -90,8 +93,7 @@ class ConnectionConfig:
 
 class ConnectionFile:
     def __init__(self, path=None):
-        base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-        self.path = path or base / "great-spotify" / "spotify-connection.json"
+        self.path = path or storage.directory("config") / "spotify-connection.json"
 
     @staticmethod
     def dispatch(operation, callback):
@@ -110,7 +112,7 @@ class ConnectionFile:
 
     def load(self):
         try:
-            with os.fdopen(os.open(self.path, os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as source:
+            with storage.read_binary(self.path) as source:
                 content = source.read(1025)
             if len(content) > 1024:
                 raise ValueError("Configuração de conexão inválida.")

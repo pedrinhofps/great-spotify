@@ -22,6 +22,7 @@ from gi.repository import Gio, GLib
 from .visual_assets import MAX_INPUT, PNG, decode_image
 
 from .services import ArtworkImage
+from . import storage
 from .spotify_models import spotify_artwork_url
 
 LOCAL_NAME = re.compile(r"[A-Za-z0-9_-]{1,96}\.(?:png|jpe?g|webp)", re.IGNORECASE)
@@ -43,10 +44,7 @@ class ArtworkSource:
 
 
 def cover_directory() -> Path:
-    cache = Path(os.environ.get("XDG_CACHE_HOME", ""))
-    if not cache.is_absolute():
-        cache = Path.home() / ".cache"
-    return cache / "great-spotify" / "mpris-covers"
+    return storage.directory("cache") / "mpris-covers"
 
 
 def _firefox_caches() -> tuple[Path, Path]:
@@ -67,10 +65,15 @@ def cover_source(url: str, directory: Path) -> ArtworkSource | None:
         if parsed.query or parsed.fragment or parsed.username is not None:
             return None
         if parsed.scheme == "file" and not parsed.netloc:
-            path = Path(unquote(parsed.path, errors="strict"))
+            raw = unquote(parsed.path, errors="strict")
+            if os.name == "nt":
+                if not re.match(r"^/[A-Za-z]:/", raw) or "\\" in raw:
+                    return None
+                raw = raw[1:]
+            path = Path(raw)
             if path.parent == directory and LOCAL_NAME.fullmatch(path.name):
                 return ArtworkSource(path.name, True)
-            if FIREFOX_NAME.fullmatch(path.name) and path.parent in _firefox_caches():
+            if os.name != "nt" and FIREFOX_NAME.fullmatch(path.name) and path.parent in _firefox_caches():
                 return ArtworkSource(path.name, True, path.parent)
     except (ValueError, UnicodeError):
         pass
@@ -95,6 +98,14 @@ def _open_cover_directory(directory: Path) -> int:
 
 
 def _read_local(directory: Path, name: str) -> bytes:
+    if os.name == "nt":
+        if not directory.is_absolute() or ".." in directory.parts or not LOCAL_NAME.fullmatch(name):
+            raise ValueError("Caminho local de capa inválido.")
+        with storage.read_binary(directory / name) as source:
+            info = os.fstat(source.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > MAX_INPUT:
+                raise ValueError("Arquivo de capa fora do escopo permitido.")
+            return source.read(MAX_INPUT + 1)
     directory_fd = _open_cover_directory(directory)
     try:
         if os.fstat(directory_fd).st_uid != os.getuid():

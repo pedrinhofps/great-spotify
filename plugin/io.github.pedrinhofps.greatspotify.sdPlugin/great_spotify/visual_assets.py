@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import fcntl
+from . import storage
 import os
 import re
 import stat
@@ -13,7 +13,6 @@ from io import BytesIO
 import logging
 from pathlib import Path
 from struct import unpack_from
-from tempfile import NamedTemporaryFile
 from xml.etree import ElementTree as XML
 
 import cairo
@@ -299,19 +298,14 @@ class AssetStore:
 
     @classmethod
     def local(cls) -> AssetStore:
-        data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-        if not data.is_absolute():
-            data = Path.home() / ".local/share"
-        return cls(data / "great-spotify" / "assets")
+        return cls(storage.directory("data") / "assets")
 
     @contextmanager
     def locked(self):
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         if self.root.is_symlink():
             raise InvalidImage("O diretório de imagens não pode ser um link.")
-        lock = os.open(self.root / ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-        with os.fdopen(lock, "wb") as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
+        with storage.locked(self.root / ".lock"):
             yield
 
     @staticmethod
@@ -350,16 +344,8 @@ class AssetStore:
             try:
                 for asset, png in pending.items():
                     destination = self.root / (asset + ".png")
-                    with NamedTemporaryFile(dir=self.root, delete=False) as staging:
-                        temporary = Path(staging.name)
-                        try:
-                            staging.write(png)
-                            staging.flush()
-                            os.fsync(staging.fileno())
-                            temporary.replace(destination)
-                            added.append(destination)
-                        finally:
-                            temporary.unlink(missing_ok=True)
+                    storage.atomic_bytes(destination, png)
+                    added.append(destination)
                 if added:
                     self.sync()
                 yield
@@ -370,11 +356,7 @@ class AssetStore:
                 raise
 
     def sync(self):
-        fd = os.open(self.root, os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        storage.sync_directory(self.root)
 
     def import_image(self, data: bytes) -> str:
         asset, canonical = self.canonical(data)
@@ -385,7 +367,7 @@ class AssetStore:
         if not isinstance(asset, str) or not ASSET_ID.fullmatch(asset) or self.root.is_symlink():
             raise InvalidImage("Referência de imagem inválida.")
         path = self.root / (asset + ".png")
-        with os.fdopen(os.open(path, os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as source:
+        with storage.read_binary(path) as source:
             if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
                 raise InvalidImage("Referência de imagem inválida.")
             data = source.read(MAX_CANONICAL + 1)
@@ -419,7 +401,7 @@ class AssetStore:
             self.read_png(asset)
             marker = self.root / (asset + ".issued")
             try:
-                fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+                fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0), 0o600)
             except FileExistsError:
                 continue
             os.close(fd)
