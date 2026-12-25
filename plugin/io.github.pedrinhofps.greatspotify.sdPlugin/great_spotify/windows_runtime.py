@@ -4,10 +4,14 @@ from uuid import UUID
 
 from .controls import PlaybackControls
 from .windows_artwork import WindowsArtwork
-from .encoders import Routes, experimental_manifest
-from .runtime import HostSession
+from .encoders import EVENTS, GESTURES, Routes, experimental_manifest
+from .runtime import ENCODER, LIKE, PLAYLIST, HostSession
 from .scheduling import AsyncScheduler
 from .settings import ACTION_PREFIX, read_settings, volume_method, VolumeOptions, MuteOptions
+
+
+OPTION_KEYS = {"previousMode", "restartThresholdSeconds", "volumeStep", "volumeLimit", "volumeMethod",
+               "restoreMode", "restoreVolume", "repeatMode", "repeatOrder", "playlistUri"}
 
 
 class MediaSession(HostSession):
@@ -16,6 +20,7 @@ class MediaSession(HostSession):
         declared = experimental_manifest(manifest)
         self.routes = Routes(declared, self._dispatch)
         self.options = {}
+        self.last_rotation_like = None
         super().__init__(declared, *args, **kwargs, on_dial=self._dial)
         if identity:
             identity.listeners.add(self._identity_changed)
@@ -48,7 +53,9 @@ class MediaSession(HostSession):
 
     def _sync_identity(self):
         if self.identity and self.connected:
-            wanted = (self.spotify_inspectors or self.like_previews or any(self._like_bindings())
+            wanted = (self.spotify_inspectors or self._dial_likes()
+                      or any(PLAYLIST in routes.values() for routes in self.routes.bindings.values())
+                      or self.like_previews or any(self._like_bindings())
                       or any("showLike" in style.flags and self._wide_state(options) is self.media.state
                              for _, options, style in self._wide_sources())
                       or any(o.uri for o, _ in self.playlists.targets.values())
@@ -63,14 +70,23 @@ class MediaSession(HostSession):
             return
         super()._spotify_command(context_id, payload)
 
-    def receive(self, data):
-        super().receive(data)
-        if self.connected:
+    def _handle(self, packet):
+        super()._handle(packet)
+        if self.connected and packet.event not in EVENTS:
+            self.controls.cancel_obsolete_media()
             self._sync_methods()
+            # O primeiro status pode chegar antes do aviso de abertura do WebView.
+            if (packet.event == "propertyInspectorDidAppear" and self.spotify
+                    and packet.context in self.visual_inspectors
+                    and (packet.action == ENCODER or self._is_dial(packet.context))):
+                self._spotify_command(packet.context, {"operation": "status"})
+
+    def _is_dial(self, context):
+        return context in self.contexts and self.contexts[context].encoder is not None
 
     def _sync_methods(self):
         if hasattr(self.volume, "select"):
-            settings = [b.settings for b in self.contexts.values()] + list(self.options.values())
+            settings = [b.settings for b in self.contexts.values() if not b.encoder] + list(self.options.values())
             methods = {volume_method(s) for s in settings
                        if s and isinstance(s.options, (VolumeOptions, MuteOptions))}
             for context, (_, _, method, _) in self.control_previews.items():
@@ -79,44 +95,90 @@ class MediaSession(HostSession):
             self.volume.select(methods)
         self._sync_identity()
 
-    def bind_dial(self, context, direction, action, raw):
-        """Rotas em memória por conexão. Editor e persistência ficam na 8G."""
-        settings = read_settings(raw, action)
-        if settings is None:
-            raise ValueError("Ajustes de encoder inválidos.")
-        routes = dict(self.routes.bindings.get(context, {}))
-        routes[direction] = action
-        self.routes.bind(context, **routes)
-        self.options[context, direction] = settings
-        self._sync_methods()
+    def _dial_likes(self):
+        return any(LIKE in actions.values() for actions in self.routes.bindings.values())
+
+    def _configure_dial(self, context, binding, raw):
+        # Uma atualização é atômica. Nunca completar um mapa parcial com comandos novos.
+        spec = raw.get("encoder")
+        if "encoder" not in raw:
+            if binding.action == ENCODER:
+                spec = dict(version=1, left=dict(action="volumedown"), right=dict(action="volumeup"),
+                            press=dict(action="playpause"), release=dict(action="none"))
+            else:
+                kind = binding.action.removeprefix(ACTION_PREFIX)
+                key = {"volumeup": "right", "volumedown": "left", "mute": "press"}.get(kind)
+                spec = {"version": 1, **{d: {"action": "none"} for d in GESTURES}}
+                if key:
+                    spec[key] = dict(raw if raw.get("schemaVersion") == 2 else {}, action=kind)
+        actions, settings = {}, {}
+        if (binding.settings and isinstance(spec, dict) and type(spec.get("version")) is int
+                and spec["version"] == 1 and GESTURES <= spec.keys()):
+            for key in GESTURES:
+                choice = spec[key]
+                if not isinstance(choice, dict) or not isinstance(choice.get("action"), str):
+                    continue
+                action = ACTION_PREFIX + choice["action"]
+                if action not in self.routes.allowed:
+                    continue
+                if action == LIKE and key in ("left", "right") and choice.get("allowRotation") is not True:
+                    continue
+                # Só opções funcionais. A revisão pertence ao contexto, não ao movimento.
+                data = {k: v for k, v in choice.items() if k in OPTION_KEYS}
+                cfg = read_settings(dict(data, schemaVersion=2), action) or read_settings({}, action)
+                actions[key] = action
+                settings[key] = cfg
+        old = self.routes.bindings.get(context, {})
+        for key in GESTURES:
+            index = context, key
+            if (key in ("press", "release") and (actions.get(key) != old.get(key)
+                    or settings.get(key) != self.options.get(index))):
+                binding.encoder.pressed = False
+            if key not in actions:
+                self.options.pop(index, None)
+            elif actions[key] != old.get(key) or settings[key] != self.options.get(index):
+                self.options[index] = settings[key]
+        self.routes.bind(context, **actions)
+        self._sync_playback()
 
     def _dial(self, gesture):
-        if gesture.context in self.routes.bindings:
-            self.routes(gesture)
-            return
-        # Uma atribuição simples responde só ao gesto da própria ação.
-        kind = gesture.action.removeprefix(ACTION_PREFIX)
-        if {"volumeup": "right", "volumedown": "left", "mute": "press"}.get(kind) == gesture.direction:
-            self._dispatch(gesture.action, gesture)
+        self.routes(gesture)
 
     def _dispatch(self, action, gesture):
-        binding = self.contexts[gesture.context]
-        settings = self.options.get((gesture.context, gesture.direction), binding.settings)
+        context, key = gesture.context, gesture.direction
+        binding = self.contexts[context]
+        settings = self.options[context, key]
 
         def current():
-            return (self.contexts.get(gesture.context) is binding
-                    and self.options.get((gesture.context, gesture.direction), binding.settings) == settings)
+            return (self.contexts.get(context) is binding
+                    and self.options.get((context, key)) is settings)
 
         def complete(result):
             if current():
                 binding.last_result = result
 
-        for _ in range(gesture.steps):
-            self.controls.submit(action, settings, complete, current=current)
+        if action == PLAYLIST:
+            self._start_playlist(context, binding, route=settings, valid=current)
+        elif action == LIKE:
+            if key in ("left", "right"):
+                target = self._like_source()[1]
+                if not target or target == self.last_rotation_like or not self.library or not self.library.confirmed:
+                    return
+                self.last_rotation_like = target
+            self._toggle_like(context, binding, valid=current)
+        elif isinstance(settings.options, VolumeOptions):
+            self.controls.submit(action, settings, complete, current=current, ticks=gesture.steps)
+        else:
+            for _ in range(gesture.steps):
+                self.controls.submit(action, settings, complete, current=current)
 
     def _forget_dial(self, context_id):
         for direction in self.routes.bindings.pop(context_id, {}):
             self.options.pop((context_id, direction), None)
+        self._cancel_playlist_query(context_id)
+        self.visual_inspectors.pop(context_id, None)
+        self.spotify_inspectors.discard(context_id)
+        self._sync_playback()
 
     def disconnect(self):
         super().disconnect()

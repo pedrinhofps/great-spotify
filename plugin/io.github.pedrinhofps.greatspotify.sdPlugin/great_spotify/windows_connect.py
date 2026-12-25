@@ -217,7 +217,7 @@ class ConnectVolume:
 
     def batch_delay(self):
         # Primeira janela curta. Durante a rajada, limitar também a cadência.
-        return max(.035, self.next_batch - time.monotonic())
+        return max(.015, self.next_batch - time.monotonic())
 
     def submit_batch(self, generation, options, stepped, current, done):
         if self.task:

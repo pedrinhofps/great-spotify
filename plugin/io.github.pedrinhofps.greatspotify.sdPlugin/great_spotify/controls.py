@@ -3,7 +3,7 @@
 import asyncio
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from .services import CommandResult, Completion, Media
@@ -38,6 +38,7 @@ class Intent:
     done: Completion
     current: Callable[[], bool]
     provider: object
+    ticks: int = 0
 
 
 class PlaybackControls:
@@ -50,6 +51,7 @@ class PlaybackControls:
         self._scheduled = None
         self._pending: deque[Intent] = deque()
         self._working = False
+        self._active_media = None
         self._draining = False
         self._session = 0
         self._unsubscribe = None
@@ -106,7 +108,7 @@ class PlaybackControls:
         return self.volume
 
     def submit(self, action_id: str, settings: Settings | None, done: Completion, *,
-               current: Callable[[], bool] = lambda: True) -> None:
+               current: Callable[[], bool] = lambda: True, ticks: int = 0) -> None:
         action = action_id.removeprefix(ACTION_PREFIX)
         if action == action_id or action not in ACTIONS:
             return
@@ -117,15 +119,29 @@ class PlaybackControls:
             done(CommandResult.CANCELLED)
         elif not (provider := self._provider(action, settings)).available:
             done(CommandResult.UNAVAILABLE)
+        elif ticks and self._merge_ticks(action, settings, provider, ticks):
+            return
         elif len(self._pending) >= MAX_PENDING:
             done(CommandResult.QUEUE_FULL)
         else:
             self._pending.append(Intent(action, settings, provider.target_generation,
-                                        self._session, done, current, provider))
+                                        self._session, done, current, provider, ticks))
             if self.volume is not None and action in VOLUME_ACTIONS:
                 self._defer()
             elif not self._scheduled:
                 self._drain()
+
+    def _merge_ticks(self, action, settings, provider, ticks):
+        # Apenas giros contíguos da mesma rota. Um resultado por segmento.
+        if not self._pending or not isinstance(settings.options, VolumeOptions):
+            return False
+        last = self._pending[-1]
+        if (not last.ticks or last.settings is not settings or last.action != action
+                or last.provider is not provider or last.target != provider.target_generation
+                or last.session != self._session or not last.current()):
+            return False
+        self._pending[-1] = replace(last, ticks=last.ticks + ticks)
+        return True
 
     def _defer(self):
         if not self._scheduled and not self._working:
@@ -136,6 +152,26 @@ class PlaybackControls:
                 self._scheduled = loop.call_later(provider.batch_delay(), self._drain)
             else:
                 self._scheduled = loop.call_soon(self._drain)
+
+    def cancel_obsolete_media(self):
+        active = self._active_media
+        if active and not active.current():
+            self.media.cancel_command()
+
+    def _extend_batch(self, batch, remote):
+        first = batch[0]
+        while self._pending:
+            other = self._pending[0]
+            if other.provider is not first.provider:
+                break
+            if remote:
+                if (not isinstance(other.settings.options, VolumeOptions)
+                        or other.target != first.target or not other.current()
+                        or other.session != first.session):
+                    break
+            elif not self._compatible(first, first.settings.options, other):
+                break
+            batch.append(self._pending.popleft())
 
     def _drain(self) -> None:
         if self._draining:
@@ -153,18 +189,8 @@ class PlaybackControls:
                 provider = self._provider(first.action, first.settings)
                 remote = first.action in VOLUME_ACTIONS and hasattr(provider, "submit_batch")
                 if isinstance(options, VolumeOptions):
-                    while self._pending:
-                        other = self._pending[0]
-                        if other.provider is not provider:
-                            break
-                        if remote:
-                            if (not isinstance(other.settings.options, VolumeOptions)
-                                    or other.target != first.target or not other.current()
-                                    or other.session != first.session):
-                                break
-                        elif not self._compatible(first, options, other):
-                            break
-                        batch.append(self._pending.popleft())
+                    self._extend_batch(batch, remote)
+                self._active_media = first if first.action not in VOLUME_ACTIONS else None
 
                 self._working = True
 
@@ -174,6 +200,7 @@ class PlaybackControls:
                             intent.done(result)
                     finally:
                         self._working = False
+                        self._active_media = None
                         if self._pending and hasattr(intents[0].provider, "submit_batch"):
                             self._defer()
                         else:
@@ -186,6 +213,10 @@ class PlaybackControls:
                         self._volume(batch, finish)
                     else:
                         def stepped(value, intents=batch):
+                            # Durante os GETs ainda não existe um valor de escrita.
+                            # Fechar o lote uma única vez, antes de calcular o PUT.
+                            if remote and first.ticks:
+                                self._extend_batch(intents, True)
                             return self._stepped(value, intents)
 
                         if remote:
@@ -362,7 +393,7 @@ class PlaybackControls:
         current = Decimal(str(volume))
         for intent in batch:
             options = intent.settings.options
-            step, limit = options.step * PERCENT, options.limit * PERCENT
+            step, limit = (intent.ticks or 1) * options.step * PERCENT, options.limit * PERCENT
             if intent.action == "volumeup":
                 current = max(current, min(limit, current + step))
             elif current > limit:

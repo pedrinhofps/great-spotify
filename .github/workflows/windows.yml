@@ -21,7 +21,7 @@ jobs:
       - name: Unidade, renderização e host simulado
         run: python scripts/windows_lab.py test "$env:RUNNER_TEMP/gs"
       - name: Property Inspector
-        run: node --test --test-reporter=tap tests/inspector.test.cjs
+        run: node --test --test-reporter=tap tests/inspector.test.cjs tests/encoder.test.cjs
       - name: Compilar prova sem console
         run: python scripts/windows_lab.py build "$env:RUNNER_TEMP/gs"
       - name: Conferir imagens com PATH mínimo

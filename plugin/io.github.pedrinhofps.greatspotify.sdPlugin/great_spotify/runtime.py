@@ -48,6 +48,7 @@ LOOP_LABELS = {Loop.OFF: "Desativada", Loop.ALL: "Tudo", Loop.ONE: "Uma faixa"}
 NEXT = ACTION_PREFIX + "next"
 REPEAT = ACTION_PREFIX + "repeat"
 PLAYPAUSE = ACTION_PREFIX + "playpause"
+ENCODER = ACTION_PREFIX + "encoder"
 WIDE = ACTION_PREFIX + WIDE_KIND
 LIKE = ACTION_PREFIX + "like"
 PLAYLIST = ACTION_PREFIX + "playlist"
@@ -279,6 +280,9 @@ class HostSession:
         if packet is None:
             return
 
+        self._handle(packet)
+
+    def _handle(self, packet):
         if packet.event in self.codec.DEVICE_EVENTS:
             if packet.event == "deviceDidDisconnect":
                 for key, binding in tuple(self.contexts.items()):
@@ -289,7 +293,7 @@ class HostSession:
             return
 
         context = self.contexts.get(packet.context)
-        if packet.event == "propertyInspectorDidAppear" and packet.action in INSPECTED_ACTIONS and self.visual is not None:
+        if packet.event == "propertyInspectorDidAppear" and packet.action in (INSPECTED_ACTIONS | {ENCODER}) and self.visual is not None:
             # O inspector pode abrir no intervalo entre a atribuição e willAppear.
             self.visual_inspectors[packet.context] = packet.action
             return
@@ -313,7 +317,10 @@ class HostSession:
                 self._spotify_command(packet.context, packet.payload)
             return
         if packet.event == "sendToPlugin" and packet.payload.get("command") == "spotify-playlists":
-            if self.playlists is not None and packet.action == PLAYLIST and self.visual_inspectors.get(packet.context) == PLAYLIST:
+            dial_query = (context and context.encoder and packet.action == context.action
+                          and packet.payload.get("operation") in ("mine", "resolve", "cancel"))
+            if (self.playlists is not None and (packet.action == PLAYLIST or dial_query)
+                    and self.visual_inspectors.get(packet.context) == packet.action):
                 self._playlist_command(packet.context, packet.payload)
             return
         if (context is None and packet.event == "sendToPlugin" and packet.action in INSPECTED_ACTIONS
@@ -327,6 +334,8 @@ class HostSession:
                 context.placement = context.last_frame = context.image_ticket = context.effect = None
                 self._sync_playback()
                 self._schedule_effects()
+            if packet.action == ENCODER and packet.payload.get("controller") != "Encoder":
+                return
             if context is None and packet.action in self.actions:
                 encoder = None
                 if packet.payload.get("controller") == "Encoder":
@@ -341,6 +350,7 @@ class HostSession:
                 )
                 self.contexts[packet.context] = binding
                 if encoder:
+                    self._configure_dial(packet.context, binding, packet.payload.get("settings", {}))
                     return
                 self._resolve_theme(binding, packet.payload.get("settings", {}))
                 if binding.action in ART_ACTIONS:
@@ -377,6 +387,7 @@ class HostSession:
             updated = read_settings(packet.payload["settings"], context.action)
             if updated and (not context.settings or updated.revision >= context.settings.revision):
                 context.settings = updated
+                self._configure_dial(packet.context, context, packet.payload["settings"])
         elif packet.event == "didReceiveSettings":
             self._apply_settings(packet.context, context, packet.payload["settings"])
         elif packet.event == "keyDown" and not context.pressed:
@@ -417,6 +428,9 @@ class HostSession:
             elif context.action in INSPECTED_ACTIONS and self.visual is not None and context.settings is not None:
                 if context.settings.visual_compatible:
                     self._visual_request(packet.context, context.action, packet.payload)
+
+    def _configure_dial(self, context_id, binding, raw):
+        """O adaptador Windows interpreta o mapa de movimentos."""
 
     def _forget_dial(self, context_id):
         """O adaptador pode manter rotas enquanto o contexto existir."""
@@ -663,7 +677,7 @@ class HostSession:
 
     def _playlist_bindings(self):
         return ((context_id, binding) for context_id, binding in tuple(self.contexts.items())
-                if binding.action == PLAYLIST and binding.settings is not None)
+                if not binding.encoder and binding.action == PLAYLIST and binding.settings is not None)
 
     def _sync_playlists(self):
         targets = {("preview", context_id): (options, style.background_mode == "cover")
@@ -713,12 +727,14 @@ class HostSession:
                 self._send_playlist_destination(context)
         return False
 
-    def _start_playlist(self, context_id, binding):
+    def _start_playlist(self, context_id, binding, *, route=None, valid=None):
         if self.playlists is None or binding.settings is None:
             return
-        options = binding.settings.options
+        options = (route or binding.settings).options
 
         def current():
+            if valid is not None:
+                return valid()
             return (self.contexts.get(context_id) is binding and binding.settings is not None
                     and binding.settings.options == options)
 
@@ -1041,7 +1057,7 @@ class HostSession:
         cover = self.artwork.current(state.track.art_url) if style.background_mode == "cover" else None
         return like_snapshot(state, style, options, status, cover, feedback)
 
-    def _toggle_like(self, context, binding):
+    def _toggle_like(self, context, binding, *, valid=None):
         if binding.settings is None or self.library is None:
             return
         status, target = self._like_source()
@@ -1054,13 +1070,14 @@ class HostSession:
 
         def current():
             return (self.contexts.get(context) is binding and binding.activation == activation
-                    and self._like_source()[1] == target and self.spotify.generation == session_generation)
+                    and (valid is None or valid()) and self._like_source()[1] == target
+                    and self.spotify.generation == session_generation)
 
         def done(result):
             if not current() or result == "cancelled":
                 return
             binding.library_result = result
-            if context in self.spotify_inspectors:
+            if not binding.encoder and context in self.spotify_inspectors:
                 self._diagnose(context, binding)
             if not self._can_show_effect(context, binding):
                 return
@@ -1083,6 +1100,9 @@ class HostSession:
             self.spotify.initialize()
             self.library.toggle(target, current, done)
         self._update_image(context, binding)
+
+    def _dial_likes(self):
+        return False
 
     def _like_bindings(self):
         for context, binding in tuple(self.contexts.items()):
@@ -1212,7 +1232,7 @@ class HostSession:
             self.cancel_wide_updates = None
         if self.library is not None:
             _, target = self._like_source()
-            targets = {target} if self.like_previews or any(self._like_bindings()) else set()
+            targets = {target} if self.like_previews or self._dial_likes() or any(self._like_bindings()) else set()
             targets.update(self._library_target(self._wide_state(options))[1]
                            for _, options, style in wide if "showLike" in style.flags)
             self.library.set_targets(targets)

@@ -10,7 +10,7 @@ from package import PACKAGE_FILES
 def build(base, bundle, python, run, qa):
     scripts = Path(__file__).resolve().parent
     name = "GreatSpotifyQA" if qa else "GreatSpotify"
-    version = "1.1.0-dev.8g2." + ("1" if qa else "2")
+    version = "1.1.0-dev.8g2." + ("3" if qa else "4")
     dest = base / name
     dest.mkdir()
     manifest = json.loads((bundle / "manifest.json").read_text("utf8"))

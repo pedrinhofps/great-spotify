@@ -226,12 +226,13 @@ class Volume(unittest.IsolatedAsyncioTestCase):
     async def test_dial_order_and_display(self):
         host = self.host()
         action = ACTION_PREFIX + "mute"
+        mapping = {"version": 1}
         for direction, kind, step in (("press", "mute", 1), ("release", "mute", 1),
                                       ("left", "volumedown", 5), ("right", "volumeup", 1)):
-            host.bind_dial("one", direction, ACTION_PREFIX + kind, dict(schemaVersion=2, volumeStep=step))
+            mapping[direction] = dict(action=kind, volumeStep=step)
         for event, ticks in (("willAppear", 0), ("dialRotate", 10), ("dialDown", 0), ("dialDown", 0),
                              ("dialRotate", -3), ("dialUp", 0), ("dialRotate", 1)):
-            host.receive(message(event, dict(DIAL, ticks=ticks), action=action).encode())
+            host.receive(message(event, dict(DIAL, ticks=ticks, settings=dict(encoder=mapping)), action=action).encode())
         for _ in range(8):
             await asyncio.sleep(0)
         self.assertAlmostEqual(self.volume.level, .36)
