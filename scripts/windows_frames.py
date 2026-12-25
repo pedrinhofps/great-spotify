@@ -3,10 +3,10 @@ import time
 START = time.perf_counter()
 
 import json
-import os
 from pathlib import Path
 import struct
 import sys
+
 if __package__:
     from .windows_fonts import configure
 else:

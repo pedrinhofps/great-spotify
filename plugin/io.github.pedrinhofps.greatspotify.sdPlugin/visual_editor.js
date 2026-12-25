@@ -88,7 +88,9 @@ const PLAY_FIELDS = [
   visualField("music", "show-artist", "showArtist", false, (value) => value, {checkbox: true}),
   visualField("progress", "show-progress", "showProgress", false, (value) => value, {checkbox: true}),
 ];
-const FONT_FAMILIES = ["Sans", "Serif", "Monospace", "Noto Sans", "DejaVu Serif", "Fira Sans", "Adwaita Mono"];
+const FONT_FAMILIES = /^Win/i.test(navigator.userAgentData?.platform || navigator.platform || "")
+  ? ["Sans", "Serif", "Monospace", "Noto Sans", "DejaVu Sans", "DejaVu Serif", "Segoe UI", "Consolas"]
+  : ["Sans", "Serif", "Monospace", "Noto Sans", "DejaVu Serif", "Fira Sans", "Adwaita Mono"];
 const WIDE_BACKGROUNDS = ["solid", "transparent", "gradient", "image", "cover", "blur"];
 const ARTWORK_TRANSFORMS = new Set([
   "coverCrop", "dimPaused", "pauseDarken", "likeCoverCrop", "likeCoverDarken",
@@ -212,6 +214,7 @@ const LAYER_FIELDS = [
 
 function inspectorSurface(packet) {
   const {coordinates, controller, width, height} = packet.payload;
+  if (controller === "Encoder") return "physical";
   if (!coordinates || controller !== "Keypad" || !validId(packet.device)) return null;
   const {column, row} = coordinates;
   if (row === 3 && Number.isInteger(column) && column >= 0 && column < 5) return "physical";

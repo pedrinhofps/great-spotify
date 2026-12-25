@@ -1538,3 +1538,16 @@ for (const kind of ["volumeup", "volumedown", "mute"]) {
 test("Windows não mostra método na ação Anterior", () => {
   assert.ok(openAction("previous", target, "Win32").ui.field("#volume-method-row").hidden);
 });
+
+test("Wide no Windows identifica a origem local e oferece fontes do pacote e do sistema", () => {
+  const ui = inspector(true, true, false, false, "Win32");
+  const id = "io.github.pedrinhofps.greatspotify.widekey";
+  ui.init(JSON.stringify({action: id, context: target}));
+  ui.socket.open();
+  ui.config({}, target, id, square);
+  assert.equal(ui.field("#behavior-title").textContent, "Player do Windows");
+  const families = ui.field("#visual-wide-font-family").children.map(item => item.value);
+  assert.ok(families.includes("Segoe UI") && families.includes("Noto Sans"));
+  assert.ok(!families.includes("Adwaita Mono"));
+  assert.equal(ui.writes().length, 0);
+});

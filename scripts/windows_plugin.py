@@ -46,7 +46,7 @@ def main(create=runtime):
     if not options or options.pluginUUID != "io.github.pedrinhofps.greatspotify":
         return 2
     try:
-        configure()
+        configure(windows=True)
         return asyncio.run(launch(options, create))
     except Exception as error:
         # Nunca registrar -info, pacotes do host ou conteúdo de exceções.

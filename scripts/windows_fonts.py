@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 
-def configure():
+def configure(*, windows=False):
     if not getattr(sys, "frozen", False):
         root = Path(__file__).resolve().parents[1]
         sys.path.insert(0, str(next((root / "plugin").glob("*.sdPlugin"))))
@@ -33,5 +33,12 @@ def configure():
     for font in sorted(fonts.glob("*.ttf")):
         if not library.FcConfigAppFontAddFile(config, font.as_posix().encode("ascii")):
             raise RuntimeError("Fonte privada indisponível.")
+    if windows:
+        # Só ler fontes do sistema. Não copiar nem redistribuir os TTF do Windows.
+        directory = Path(os.environ["SystemRoot"]) / "Fonts"
+        for stem in ("segoeui", "segoeuib", "consola", "consolab"):
+            path = directory / (stem + ".ttf")
+            if path.is_file() and str(path).isascii():
+                library.FcConfigAppFontAddFile(config, path.as_posix().encode("ascii"))
     if not library.FcConfigSetCurrent(config):
         raise RuntimeError("Falha ao selecionar as fontes privadas.")

@@ -261,15 +261,18 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
   const playlist = isPlaylist ? playlistEditor(sendToHost, () => { updateControls(true); scheduleSave(true); }) : null;
   const spotifyPanel = document.querySelector("#spotify-connection");
   const spotify = VISUAL_KINDS.has(kind) && spotifyPanel ? spotifyConnection(spotifyPanel, sendToHost) : null;
+  const windows = /^Win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
   if (wide) {
     groups.set(kind, document.querySelector("#wide-options"));
     form.dataset.kind = "wide";
-    document.querySelector("#behavior-title").textContent = "Player MPRIS";
+    document.querySelector("#behavior-title").textContent = windows ? "Player do Windows" : "Player MPRIS";
+    const hint = document.querySelector("#wide-source-hint");
+    if (windows && hint?.textContent) hint.textContent = hint.textContent.replace("via MPRIS", "do Windows");
   }
   const fields = Object.entries(ACTION_FIELDS.get(kind) ?? {});
   const methodRow = document.querySelector("#volume-method-row");
   const windowsVolume = ["volumeup", "volumedown", "mute"].includes(kind)
-    && /^Win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
+    && windows;
   if (methodRow) methodRow.hidden = !windowsVolume;
   if (windowsVolume) {
     fields.push(["volumeMethod", {id: "#volume-method", initial: "internal", choices: ["internal", "mixer"]}]);
