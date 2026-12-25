@@ -80,6 +80,8 @@ class Authorization:
             conn = h11.Connection(h11.SERVER)
             conn.receive_data(data)
             request = conn.next_event()
+            if not isinstance(request, h11.Request):
+                return
             target, _, query = request.target.decode("ascii").partition("?")
             values = None
             if (self.done and asyncio.get_running_loop().time() < self.deadline and request.method == b"GET"

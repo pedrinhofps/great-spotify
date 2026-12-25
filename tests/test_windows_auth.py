@@ -41,10 +41,10 @@ class Auth(unittest.IsolatedAsyncioTestCase):
         self.attempt = Authorization(*args, browser=self.urls.append, **kwargs)
         return self.attempt
 
-    async def visit(self, query):
+    async def visit(self, query, *, host="127.0.0.1", path="/callback"):
         port = self.attempt.port
         reader, writer = await asyncio.open_connection("127.0.0.1", port)
-        writer.write(f"GET /callback?{query} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n".encode())
+        writer.write(f"GET {path}?{query} HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n".encode())
         response = await reader.read()
         writer.close()
         await writer.wait_closed()
@@ -57,8 +57,17 @@ class Auth(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(query["code_challenge_method"], ["S256"])
         self.assertEqual(set(query["scope"][0].split()), SCOPES)
         self.assertIn(b"400 Bad", await self.visit("code=wrong&state=wrong"))
+        valid = "code=synthetic&state=" + self.attempt.state
+        self.assertIn(b"400 Bad", await self.visit(valid, host="localhost"))
+        self.assertIn(b"400 Bad", await self.visit(valid, path="/callback/"))
+        self.assertIn(b"400 Bad", await self.visit(valid + "&code=duplicate"))
         self.assertFalse(self.results)
-        response = await self.visit("code=synthetic&state=" + self.attempt.state)
+        response = await self.visit(valid)
+        self.assertIn(b"200 OK", response)
+        self.attempt.cancel()
+        self.attempt.start()
+        await asyncio.sleep(0)
+        self.assertEqual(len(self.urls), 1)
         self.assertNotIn(b"synthetic", response)
         self.assertEqual(len(self.results), 1)
         self.assertEqual(query["code_challenge"], [challenge(self.results[0][2])])
@@ -252,3 +261,25 @@ asyncio.run(store.aclose())
         host._spotify_command("right", dict(operation="cancel"))
         self.assertEqual(listeners("cancelled"), {"left", "right"})
         self.assertFalse(self.attempt.server.sockets)
+
+    async def test_dynamic_bind_independent_of_fixed_port(self):
+        original_bind = socket.socket.bind
+        for busy in (False, True):
+            addresses = []
+            self.urls.clear()
+
+            def bind(sock, address):
+                addresses.append(address)
+                if address[1] == 8765:
+                    if busy:
+                        raise OSError(10048, "fixture")
+                    # Modelo de porta livre, sem ocupar ou sondar a porta de terceiros.
+                    address = ("127.0.0.1", 0)
+                return original_bind(sock, address)
+
+            with patch.object(socket.socket, "bind", bind):
+                self.auth("a"*32, SCOPES, lambda *args: self.results.append(args)).start()
+                await self.until(lambda: self.urls)
+            self.assertEqual(addresses, [("127.0.0.1", 0)])
+            self.attempt.cancel()
+            self.assertFalse(self.attempt.server.sockets)
