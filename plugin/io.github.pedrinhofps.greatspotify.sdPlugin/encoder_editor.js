@@ -106,10 +106,15 @@ function encoderEditor(form, kind, send, save) {
   }
 
   function render(card, value) {
-    if (active === card && value.action !== "playlist") {
-      editor.switchMovement();
-      playlistPanel.hidden = true;
-      active = null;
+    // O editor compartilhado procura os campos por ID até na confirmação
+    // assíncrona. Mantenha-o no documento ao reconstruir os controles.
+    if (active === card) {
+      form.append(playlistPanel);
+      if (value.action !== "playlist") {
+        editor.switchMovement();
+        playlistPanel.hidden = true;
+        active = null;
+      }
     }
     card.value = value;
     const {action} = value;
