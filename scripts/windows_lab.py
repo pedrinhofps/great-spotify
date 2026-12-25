@@ -88,7 +88,9 @@ def prepare(base, cache):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "bursts", "read-media", "integrated", "display", "visual-bench", "auth", "auth-long", "auth-probe"])
+    parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "bursts",
+                                        "read-media", "integrated", "display", "visual-bench", "auth",
+                                        "auth-long", "auth-probe", "auth-probe-long"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--cache", type=Path)
     args = parser.parse_args()
@@ -112,7 +114,7 @@ def main():
 
     def run(*cmd, cwd=base):
         subprocess.run(cmd, cwd=cwd, env=env, check=True,
-                       timeout=120 if args.task in ("auth", "auth-long") else None)
+                       timeout=180 if args.task in ("auth", "auth-long") else None)
 
     if args.task == "prepare":
         run(u / "bin/gdk-pixbuf-query-loaders.exe", "--update-cache")
@@ -160,8 +162,10 @@ def main():
             clean = {k: env[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive")}
             clean.update(PATH=str(system), TEMP=temp, TMP=temp, USERPROFILE=temp, APPDATA=temp, LOCALAPPDATA=temp)
             out = dest / "Quadros"
-            options = [] if args.task == "probe" else ["--auth" if args.task == "auth-probe" else "--" + args.task]
-            subprocess.run([app / "GreatSpotifyProbe.exe", out, *options], cwd=dest, check=True, env=clean, timeout=90)
+            mode = args.task.replace("auth-probe", "auth")
+            options = [] if mode == "probe" else ["--" + mode]
+            subprocess.run([app / "GreatSpotifyProbe.exe", out, *options], cwd=dest, check=True, env=clean,
+                           timeout=180 if mode == "auth-long" else 90)
             files = list((base / "reference").glob("*.png"))
             if len(files) != 12 or any(p.read_bytes() != (out / p.name).read_bytes() for p in files):
                 raise ValueError("Divergência entre o compositor local e o pacote.")

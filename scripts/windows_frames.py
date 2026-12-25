@@ -1,4 +1,4 @@
-"""Prova interna. Renderiza dados sintéticos sem host ou OAuth. GSMTC em leitura só com --read-media."""
+"""Prova interna. Quadros sintéticos, leitura opcional e integração local com OAuth simulado."""
 import time
 START = time.perf_counter()
 

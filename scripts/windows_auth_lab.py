@@ -236,6 +236,23 @@ async def exercise(ws, runtime, server, simple, report, long):
             report["save_ms" if liked else "remove_ms"] = elapsed(start)
         report["cache"] = dict(decoded=runtime.artwork.decoded, hits=runtime.artwork.hits,
                                reused=runtime.artwork.reused)
+        if long:
+            # O servidor muda fora do plugin. A consulta periódica deve atualizar
+            # Curtir e Wide em conjunto, sem uma segunda escrita ou leitor.
+            before = server.requests.copy()
+            old_like = frames["like"]
+            server.likes = True
+            start = clock()
+            cpu = time.process_time()
+            await asyncio.sleep(62)
+            report["active_cpu_s"] = round(time.process_time() - cpu, 4)
+            report["active_ms"] = elapsed(start)
+            report["active"] = resources()
+            delta = server.requests - before
+            report["active_requests"] = dict(delta)
+            require(web.library.readings[TRACK].state == "on" and frames["widekey"] != initial
+                    and frames["like"] != old_like and delta["GET /v1/me/library/contains"] == 1
+                    and all(path.startswith("GET ") for path in delta))
         start = clock()
         await click("playlist")
         await until(lambda: web.playlists.state and web.playlists.state.position == 0
@@ -254,6 +271,7 @@ async def exercise(ws, runtime, server, simple, report, long):
         await asyncio.sleep(62 if long else 1)
         report["idle_cpu_s"] = round(time.process_time() - cpu, 4)
         report["idle"] = resources()
+        report["idle_requests"] = sum((server.requests - before).values())
         require(before == server.requests and not web.api.active and not web.api.pending
                 and not web.http.tasks and not server.active and not server.failures)
     finally:
@@ -341,6 +359,7 @@ async def measure(root, stack, long):
         await media.aclose()
     await asyncio.sleep(.1)
     report["pending"] = len(asyncio.all_tasks()) - 1
+    require(report["pending"] == 0)
     return report
 
 
