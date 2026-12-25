@@ -325,7 +325,7 @@ async def measure(root, stack, long):
         http = SpotifyHttp()
         http._open = lambda host: asyncio.open_connection("127.0.0.1", port)
         return WindowsWeb(media, store=WindowsStore(root / "auth"), http=http, hostname="Estúdio",
-                          authorize=lambda *a: Authorization(*a, port=0, browser=urls.append))
+                          authorize=lambda *a: Authorization(*a, browser=urls.append))
 
     web = await login(service, server, urls, report)
     try:

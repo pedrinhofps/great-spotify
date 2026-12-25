@@ -103,7 +103,7 @@ async def fixture():
             http = SpotifyHttp()
             http._open = lambda host: asyncio.open_connection("127.0.0.1", sock.sockets[0].getsockname()[1])
             return WindowsWeb(media, store=WindowsStore(temp/"auth"), http=http, hostname="Estúdio",
-                              authorize=lambda *a: Authorization(*a, port=0, browser=urls.append))
+                              authorize=lambda *a: Authorization(*a, browser=urls.append))
 
         web = await login(service, server, urls, {})
         volume = VolumeMethods(None, lambda: ConnectVolume(web.api, media, web.identity, temp))

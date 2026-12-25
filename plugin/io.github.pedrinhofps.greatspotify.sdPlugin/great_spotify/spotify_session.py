@@ -34,7 +34,9 @@ STATUS = {
     "denied": "A autorização foi recusada no Spotify.",
     "expired": "A autorização expirou. Conecte novamente.",
     "port_busy": "A porta local 8765 está ocupada. Feche o aplicativo que a usa e tente novamente.",
-    "listener_failed": "O retorno de autorização local está indisponível.",
+    "loopback_busy": "A porta de retorno local está em uso (10048). Tente conectar novamente para obter outra porta.",
+    "loopback_denied": "O Windows negou a abertura da porta de retorno local (10013). Tente novamente.",
+    "listener_failed": "Não foi possível iniciar o retorno de autorização em 127.0.0.1. Tente novamente.",
     "browser_failed": "Não foi possível abrir o navegador padrão.",
     "account_mismatch": "A conta no navegador é diferente da conta conectada. A autorização anterior foi mantida.",
     "upgrade_store_failed": "O cofre não confirmou a atualização. A autorização anterior foi mantida.",
@@ -227,7 +229,10 @@ class SpotifySession:
                 or self.state == "config_failed" and getattr(self.file, "retry_load", False)):
             self.on_change()
             return
-        if self.closed or self.pending is not None or self.exchange is not None or self.renewal is not None:
+        if self.closed:
+            return
+        if self.busy or self.pending is not None or self.exchange is not None or self.renewal is not None:
+            self.on_change()
             return
         if not isinstance(scopes, frozenset) or not scopes <= SCOPES:
             self._state("invalid_request")

@@ -1287,7 +1287,12 @@ test("conexão Spotify usa o canal próprio e mantém Client ID fora de settings
   assert.equal(ui.field("#spotify-connect").disabled, false);
   ui.click("#spotify-connect");
   assert.deepEqual(ui.socket.sent.at(-1).payload, {command: "spotify-connection", operation: "connect", clientId});
+  const total = ui.socket.sent.length;
+  assert.equal(ui.field("#spotify-connect").disabled, true);
+  ui.field("#spotify-connect").onclick();
+  assert.equal(ui.socket.sent.length, total);
   packet({clientId, authorizing: true});
+  assert.match(ui.field("#spotify-connect").textContent, /em andamento/);
   assert.equal(ui.field("#spotify-cancel").disabled, false);
   ui.click("#spotify-cancel");
   assert.equal(ui.socket.sent.at(-1).payload.operation, "cancel");

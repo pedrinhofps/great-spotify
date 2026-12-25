@@ -135,7 +135,7 @@ function spotifyConnection(panel, send) {
     connect.hidden = Boolean(current?.connected && !missing);
     connect.disabled = locked || !valid || Boolean(current?.cleanup || mismatch)
       || ["vault_failed", "vault_invalid"].includes(current?.state);
-    connect.textContent = missing ? "Atualizar autorização" : "Conectar conta Spotify";
+    connect.textContent = current?.authorizing ? "Conexão em andamento…" : missing ? "Atualizar autorização" : "Conectar conta Spotify";
     cancel.hidden = cancel.disabled = !current?.authorizing;
     disconnect.hidden = !canDisconnect;
     disconnect.disabled = locked;
@@ -208,7 +208,12 @@ function spotifyConnection(panel, send) {
     if (panel.open) request("status");
   };
   client.oninput = controls;
-  connect.onclick = () => request("connect");
+  connect.onclick = () => {
+    if (connect.disabled) return;
+    connect.disabled = true;
+    status.textContent = "Iniciando autorização…";
+    request("connect");
+  };
   cancel.onclick = () => request("cancel");
   if (bind) bind.onclick = () => request("confirm-computer");
   consent.onchange = () => request(consent.checked ? "confirm-library" : "revoke-library");

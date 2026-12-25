@@ -8,7 +8,7 @@ import socket
 
 import h11
 
-from .spotify_oauth import (AUTHORIZATION_SECONDS, CALLBACK, CALLBACK_SCRIPT, LOOPBACK, PORT,
+from .spotify_oauth import (AUTHORIZATION_SECONDS, CALLBACK, CALLBACK_SCRIPT, LOOPBACK,
                             SCRIPT_HASH, authorization_url, callback_values)
 
 
@@ -17,39 +17,52 @@ def launch(url):
 
 
 class Authorization:
-    def __init__(self, client_id, scopes, done, *, port=PORT, timeout=AUTHORIZATION_SECONDS, browser=launch):
+    def __init__(self, client_id, scopes, done, *, timeout=AUTHORIZATION_SECONDS, browser=launch):
         self.client_id, self.scopes, self.done = client_id, scopes, done
-        self.port, self.timeout, self.browser = port, timeout, browser
+        self.port, self.timeout, self.browser = 0, timeout, browser
         self.verifier, self.state = secrets.token_urlsafe(64), secrets.token_urlsafe(32)
         self.server = self.timer = self.starting = None
         self.redirect_uri = ""
         self.clients = set()
 
     def start(self):
-        self.starting = asyncio.create_task(self._start())
+        if self.done and self.starting is None:
+            self.starting = asyncio.create_task(self._start())
 
     async def _start(self):
-        sock = socket.socket(socket.AF_INET)
+        sock = None
         try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-            sock.bind((LOOPBACK, self.port))
+            # A URI do Dashboard é fixa. Com PKCE o mesmo caminho em loopback
+            # aceita a porta efêmera do socket que o asyncio vai atender.
+            sock.bind((LOOPBACK, 0))
             self.port = sock.getsockname()[1]
             self.redirect_uri = f"http://{LOOPBACK}:{self.port}{CALLBACK}"
             self.server = await asyncio.start_server(self._accept, sock=sock, limit=8192)
-        except OSError as exc:
-            sock.close()
-            self.cancel("port_busy" if exc.errno in (errno.EADDRINUSE, errno.EACCES, 10048, 10013)
-                        else "listener_failed")
-            return
         except asyncio.CancelledError:
-            sock.close()
             raise
+        except OSError as exc:
+            number = getattr(exc, "winerror", None) or exc.errno
+            if number in (10048, errno.EADDRINUSE):
+                self.cancel("loopback_busy")
+            elif number in (10013, errno.EACCES):
+                self.cancel("loopback_denied")
+            else:
+                self.cancel("listener_failed")
+            return
+        except (RuntimeError, ValueError):
+            self.cancel("listener_failed")
+            return
+        finally:
+            if sock is not None and self.server is None:
+                sock.close()
         loop = asyncio.get_running_loop()
         self.deadline = loop.time() + self.timeout
         self.timer = loop.call_at(self.deadline, self.cancel, "expired")
         try:
             self.browser(authorization_url(self.client_id, self.redirect_uri, self.scopes, self.state, self.verifier))
-        except OSError:
+        except (OSError, ValueError, RuntimeError):
             self.cancel("browser_failed")
 
     def _accept(self, reader, writer):
