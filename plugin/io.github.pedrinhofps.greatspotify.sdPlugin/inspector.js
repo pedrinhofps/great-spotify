@@ -227,6 +227,17 @@ function spotifyConnection(panel, send) {
   return {receive, unavailable, open() { if (panel.open) request("status"); }, close() { clearTimeout(timer); }};
 }
 
+function volumeHint(method, available) {
+  if (method === "mixer") {
+    return available?.mixer === false
+      ? "Mixer indisponível. Reproduza áudio no aplicativo Spotify deste computador."
+      : "Ajusta apenas o Spotify no mixer do Windows. Não exige conexão de conta.";
+  }
+  return available?.internal === false
+    ? "Volume interno indisponível. Toque uma faixa no Spotify Premium deste PC e confira o vínculo em Conta Spotify."
+    : "Requer internet, Spotify Premium, conta conectada e este computador confirmado como destino.";
+}
+
 function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) {
   closeInspector?.();
   const saveStatus = document.querySelector("#save-status");
@@ -325,6 +336,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
   let awaitingLegacy;
   let lastLegacy;
   let themeLink;
+  let volumeAvailable;
 
   function applies(definition) {
     if (definition.except) return inputs[definition.except[0]].value !== definition.except[1];
@@ -333,9 +345,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
 
   function updateControls(editable) {
     if (windowsVolume) {
-      document.querySelector("#volume-method-hint").textContent = inputs.volumeMethod.value === "mixer"
-        ? "Ajusta apenas o Spotify no mixer do Windows. Não exige conexão de conta."
-        : "Requer internet, Spotify Premium, conta conectada e este computador confirmado como destino.";
+      document.querySelector("#volume-method-hint").textContent = volumeHint(inputs.volumeMethod.value, volumeAvailable);
     }
     if (restore) restore.disabled = !editable;
     if (restoreAnimation) restoreAnimation.disabled = !editable;
@@ -637,6 +647,10 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
       visual?.receive(packet.payload);
       personal?.receive(packet.payload);
       spotify?.receive(packet.payload.spotifyConnection);
+      if (windowsVolume && object(packet.payload.volumeAvailable)) {
+        volumeAvailable = packet.payload.volumeAvailable;
+        document.querySelector("#volume-method-hint").textContent = volumeHint(inputs.volumeMethod.value, volumeAvailable);
+      }
       encoder?.receive(packet.payload);
       playlist?.connection(packet.payload.spotifyConnection);
       playlist?.receive(packet.payload.playlistResponse);

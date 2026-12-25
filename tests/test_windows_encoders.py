@@ -70,6 +70,17 @@ class Encoders(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.host.options["a", "right"].options.step, 2)
         self.assertEqual([x["event"] for x in self.output], ["registerPlugin"])
 
+    async def test_original_action_reports_method_changes_only(self):
+        action = ACTION_PREFIX + "mute"
+        self.host.visual_inspectors["a"] = action
+        self.send("willAppear", config(press="mute"), action=action)
+        self.send("didReceiveSettings", config(press=volume("up"), revision=2), action=action)
+        self.host._report_methods()
+        self.assertEqual([p["payload"]["volumeAvailable"] for p in self.output[1:]],
+                         [dict(internal=False, mixer=False), dict(internal=False, mixer=True)])
+        self.send("propertyInspectorDidDisappear", action=action)
+        self.assertFalse(self.host.method_status)
+
     async def test_every_action_and_none(self):
         self.host.controls.submit = Mock()
         self.host._toggle_like = Mock()

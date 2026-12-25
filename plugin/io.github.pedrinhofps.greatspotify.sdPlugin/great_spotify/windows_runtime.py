@@ -20,6 +20,7 @@ class MediaSession(HostSession):
         declared = experimental_manifest(manifest)
         self.routes = Routes(declared, self._dispatch)
         self.options = {}
+        self.method_status = {}
         self.last_rotation_like = None
         super().__init__(declared, *args, **kwargs, on_dial=self._dial)
         if identity:
@@ -78,8 +79,28 @@ class MediaSession(HostSession):
             # O primeiro status pode chegar antes do aviso de abertura do WebView.
             if (packet.event == "propertyInspectorDidAppear" and self.spotify
                     and packet.context in self.visual_inspectors
-                    and (packet.action == ENCODER or self._is_dial(packet.context))):
+                    and (packet.action == ENCODER or self._is_dial(packet.context)
+                         or self._volume_action(packet.action))):
                 self._spotify_command(packet.context, {"operation": "status"})
+
+    def _volume_changed(self):
+        super()._volume_changed()
+        self._report_methods()
+
+    def _report_methods(self):
+        if not self.connected or not hasattr(self.volume, "provider"):
+            return
+        for context in self.method_status.keys() - self.visual_inspectors.keys():
+            del self.method_status[context]
+        for context, action in tuple(self.visual_inspectors.items()):
+            if not (self._volume_action(action) or self._is_dial(context) or action == ENCODER):
+                continue
+            status = {method: self.volume.provider(method).available for method in ("internal", "mixer")}
+            if self.method_status.get(context) != status:
+                self.method_status[context] = status
+                if not self._emit(self.codec.context_message(
+                        "sendToPropertyInspector", context, {"volumeAvailable": status})):
+                    return
 
     def _is_dial(self, context):
         return context in self.contexts and self.contexts[context].encoder is not None
@@ -93,6 +114,7 @@ class MediaSession(HostSession):
                 if self._volume_action(self.visual_inspectors.get(context, "")):
                     methods.add(method)
             self.volume.select(methods)
+            self._report_methods()
         self._sync_identity()
 
     def _dial_likes(self):
@@ -187,6 +209,7 @@ class MediaSession(HostSession):
             self.identity.sync(False)
         self.routes.bindings.clear()
         self.options.clear()
+        self.method_status.clear()
         if hasattr(self.volume, "select"):
             self.volume.select(set())
         self.media.cancel_command()

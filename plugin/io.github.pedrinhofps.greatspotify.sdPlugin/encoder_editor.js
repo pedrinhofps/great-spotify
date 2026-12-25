@@ -88,7 +88,7 @@ function encoderEditor(form, kind, send, save) {
   const cards = new Map();
   const playlistPanel = document.querySelector("#playlist-content");
   const uri = document.querySelector("#playlist-uri");
-  let editor, active, connection, enabled = false;
+  let editor, active, connection, volumeAvailable, enabled = false;
   const complete = create("button", "Completar volume e mudo", "subtle");
   complete.id = "dial-volume";
   function additions() {
@@ -141,6 +141,7 @@ function encoderEditor(form, kind, send, save) {
       }
     }
     card.value = value;
+    card.note = null;
     const {action} = value;
     card.choice.value = action;
     card.fields.replaceChildren();
@@ -225,9 +226,7 @@ function encoderEditor(form, kind, send, save) {
       const step = v.volumeStep && Number.isInteger(v.volumeStep) ? " · " + v.volumeStep + " p.p." : "";
       const blocked = v.action === "like" && !v.allowRotation && ["left", "right"].includes(key);
       result.textContent = DIAL_ACTIONS[v.action] + step + (blocked ? " · bloqueado" : "");
-      if (this.note) this.note.textContent = v.volumeMethod === "internal"
-        ? "Requer Spotify Premium e a confirmação deste computador em Conta Spotify."
-        : "Controla somente o Spotify no mixer do Windows.";
+      if (this.note) this.note.textContent = volumeHint(v.volumeMethod, volumeAvailable);
     }};
     cards.set(key, card);
     function replace(action) {
@@ -275,6 +274,10 @@ function encoderEditor(form, kind, send, save) {
       editor?.enable(ready);
     },
     receive(payload) {
+      if (object(payload.volumeAvailable)) {
+        volumeAvailable = payload.volumeAvailable;
+        for (const card of cards.values()) card.update();
+      }
       if (payload.spotifyConnection) connection = payload.spotifyConnection;
       if (active) {
         editor.connection(payload.spotifyConnection);
