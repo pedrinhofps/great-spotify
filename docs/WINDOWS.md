@@ -1,12 +1,26 @@
-# Windows x64 · Preview 1
+# Windows x64 · Preview 2
 
-[Instalação manual, ajustes e recuperação](INSTALACAO-WINDOWS.md). Na 1.1.0-preview.1 o Taurilanzi exibe 11 ações. Use Press no dial do D200X, escolha uma ação quadrada e configure os quatro movimentos no inspector. O UUID experimental continua registrado com VisibleInActionsList=false para preservar as atribuições. A Wide permanece exclusiva de tela.
+[Instalação manual, atualização e recuperação](INSTALACAO-WINDOWS.md). O pacote 1.1.0-preview.2 mantém onze ações visíveis e o UUID .encoder oculto. A Wide só admite tela. Os dials e a origem (0,0) continuam sem imagens do plugin. Nunca sobrepor o executável em uso.
 
-Prepare um laboratório novo conforme Reprodução. Execute as tarefas plugin e plugin-smoke. A entrada GreatSpotify.exe usa os serviços nativos, inclusive a descoberta GSMTC. O teste do ZIP cria um perfil temporário, não envia comandos e compara os destinos e as dimensões dos quadros nas duas conexões. O conteúdo pode variar com a mídia. O hook de Gio inclui apenas o módulo OpenSSL. O cliente Web usa ssl do Python. A tarefa plugin-qa continua separada da entrega.
+## Conta compartilhada
+
+No Windows, o Dashboard permanece com `http://127.0.0.1:8765/callback`. O [contrato do Spotify](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri) aceita porta dinâmica para PKCE em loopback com o mesmo caminho. A autorização usa AF_INET, SO_EXCLUSIVEADDRUSE e bind em 127.0.0.1 com porta zero. O listener recebe o mesmo socket. A URI com a porta de getsockname é usada em /authorize e /api/token. A URI mostrada pelo inspector é a de cadastro.
+
+Uma WindowsWeb por processo mantém a sessão, o Client ID e a renovação compartilhada. O inspector bloqueia o botão assim que a tentativa começa. A sessão serializa o início e a troca. S256, state, host, GET, caminho e prazo são verificados. Um callback malformado não consome a tentativa. O primeiro retorno válido, a recusa, o cancelamento, um erro ao abrir o navegador ou o prazo de 180 s encerram o listener. A troca também admite cancelamento. O cofre continua em DPAPI no perfil do usuário. Nunca registrar URLs de autorização, cabeçalhos ou códigos.
+
+## Volume local
+
+A implementação Windows não tem backend de escrita verificado. As três ações e seus movimentos ficam indisponíveis, sem HTTP, Core Audio, teclas ou foco. O editor descarta volumeMethod na próxima gravação, mantendo opções e aparência. O vínculo Connect permanece restrito às ações de conta. O Linux mantém MPRIS.
+
+No cliente 1.3.14.3042 a leitura anterior em segundo plano indicava 20% e SmallChange de 0,1. O pedido de 19% não foi confirmado. Com o cliente minimizado, UI Automation e MSAA não forneceram uma barra de volume identificável com leitura numérica. O incremento anunciado não comprova precisão de escrita. A simulação de um provedor WPF e os dublês de slider não validam o Desktop.
+
+## Regressão da Preview 2
+
+Após [preparar o ambiente](#reprodução), use as tarefas test, synthetic, auth, auth-long, plugin e plugin-smoke em diretório descartável. Execute também `node --test tests/inspector.test.cjs tests/encoder.test.cjs`. O teste de autenticação usa um servidor HTTP em loopback, navegador simulado, dados fictícios e DPAPI real. A prova do ZIP verifica os manifestos, o PE x64, 11 PNGs e a reconexão com perfil temporário. Não instala o plugin nem envia comandos pessoais. O aplicativo real não tem modo de teste offline.
 
 ## Histórico de laboratório
 
-Os procedimentos antigos de modo offline e a ação exclusiva de encoder descritos abaixo são específicos das versões experimentais.
+**As seções 8G, 8F e 8E abaixo descrevem versões anteriores.** Para conta, volume e comandos do laboratório prevalecem as orientações da Preview 2 acima.
 
 A distribuição 1.0.1 continua exclusiva do Linux. A 8G.1 introduz um ZIP de desenvolvimento Windows x64, sem publicação ou homologação física. A prova GreatSpotifyProbe continua separada.
 
@@ -99,28 +113,9 @@ O argumento direto do onedir é `GreatSpotifyProbe.exe PASTA_NOVA --integrated`.
 
 A prova visual 8E roda sem a sessão da 8F. O nível do mixer não preenche silenciosamente o indicador de volume de outro player. Sem identidade de conta, Curtir e Playlists mantêm o estado indisponível e exemplos offline. Não inferir curtida.
 
-## Volume experimental 8D
+## Histórico da 8D
 
-Aumentar, Diminuir e Silenciar têm **Método de controle de volume** no inspector Windows. A configuração de cada instância usa volumeMethod. O padrão internal solicita o nível do Spotify. O mixer exige seleção explícita de mixer. Uma falha preserva a escolha. A entrada final do Windows ainda está bloqueada e o método interno **não está disponível para uso pessoal**. Linux mantém MPRIS.
-
-- **Spotify — Volume interno** requer internet, Premium, uma sessão compartilhada e vínculo autenticado deste computador. A 8D fornece o adaptador e testes. A 8F integra o cofre, a conta e a confirmação do computador. O [estado](https://developer.spotify.com/documentation/web-api/reference/get-information-about-the-users-current-playback) e os [dispositivos](https://developer.spotify.com/documentation/web-api/reference/get-a-users-available-devices) exigem user-read-playback-state. O [PUT de volume](https://developer.spotify.com/documentation/web-api/reference/set-volume-for-users-playback) exige user-modify-playback-state. Enviar sempre device_id e volume_percent. Conferir novamente após 204.
-- Injetar a SpotifyApi compartilhada com AsyncScheduler e um resolvedor sem argumentos em media_runtime(api=..., resolve=...). O resolvedor retorna LocalBinding atual ou None. Exigir prova da conta e do dispositivo local vinculados ao dono e à geração GSMTC e à faixa, independentemente do que o usuário configurou no host. Nome, tipo, atividade e posição não provam a associação. Não restaurar o vínculo a partir da memória de mudo. Sem transferência de reprodução. Identidade nova exige prova nova.
-- Uma fila de 256 intenções compartilha teclado do painel e dials. Agregação inicial em 35 ms e cadência de início de lotes Web de pelo menos 200 ms na sequência. Aplicar passos em ordem, inclusive inversões e limites diferentes. Mudo é uma barreira. O adaptador isolado da 8D usa duas consultas antes do PUT e duas depois. A 8F compartilha a identificação e usa uma consulta depois. Um resultado divergente fica sem confirmação. Um erro de rede não repete a escrita. A fila da API controla renovação e [Retry-After](https://developer.spotify.com/documentation/web-api/concepts/rate-limits). Reconciliação periódica enquanto há consumidores. A leitura anterior não elimina a corrida com alterações externas posteriores ao envio.
-- **Windows — Mixer individual** funciona sem OAuth. Apenas ISimpleAudioVolume da sessão Spotify inequívoca. MTA, eventos e descoberta das saídas de renderização ativas, com revalidação do processo e sessão. Cliente tradicional na pasta convencional ou família Store prevista. Sem fallback para endpoint. Nível independente do mudo. Restaurar valor fixo antes de reativar. Memória separada da interna por método e destino.
-- O volume do cliente local pode aparecer em [UI Automation](https://learn.microsoft.com/dotnet/framework/ui-automation/ui-automation-support-for-the-slider-control-type). O ensaio com o Desktop não confirmou passo de um ponto, apesar de RangeValue gravável. Sem backend UIA, cliques, teclas ou controle da janela. [GSMTC](https://learn.microsoft.com/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession) não disponibiliza volume.
-
-### Provas opt-in
-
-Em ambiente preparado conforme abaixo, rodar scripts/windows_lab.py com a tarefa indicada e a pasta do laboratório. Manter MTA antes da pilha gráfica. A tarefa read-media agora também abre a descoberta do mixer em perfil descartável, sem escrita. Não instala nada.
-
-| Tarefa | Escopo |
-|---|---|
-| test | Regressão com dublês e HTTP em 127.0.0.1, sem credenciais reais |
-| bursts | Cem lotes em servidor Connect de teste, em dez pares por tamanho |
-| audio | WASAPI em modo compartilhado, GUIDs novos, NOPERSIST e buffer SILENT. Comandos exclusivos da instância sintética do próprio PID. Confere outra sessão, saídas e sessões preexistentes em leitura antes e depois. Interferência externa pode invalidar a prova. |
-| synthetic | Comandos SMTC limitados ao produtor próprio conforme a seção 8C |
-
-Cada linha de batches traz eventos, passos, escritas, requisições HTTP, percentual inicial, esperado, confirmado, tempo até retorno do setter ou recepção do PUT e tempo até confirmação em ms. Sem medição acústica. scripts/windows_slider_lab.ps1 usa um provedor WPF isolado em PowerShell STA. scripts/probe_volume_uia.ps1 somente lê a janela do Spotify tradicional e requer autorização para inspeção pessoal. Nenhuma dessas fixtures é instalada ou incorporada à entrada do plugin.
+A Preview 2 removeu os dois métodos de volume, suas opções, o controle Connect de volume e as tarefas audio e bursts. Não reproduzir instruções históricas de versão anterior com a árvore atual. A prova WPF sem janela em scripts/windows_slider_lab.ps1 não usa o cliente pessoal.
 
 ## Reprodução
 
@@ -180,8 +175,8 @@ Os workflows preparam Linux e Windows separadamente. O job Windows verifica o ex
 
 ## Contratos
 
-- `services` e `spotify_models` mantêm capacidades, resultados, HTTP e validações portáveis. `MediaState` e `Track` continuam no módulo puro `mpris_state` para manter os consumidores. `Media` cobre observação e controle. `SessionVolume` distingue o mudo do nível de uma sessão. No Linux continua a restauração original por nível. Sem dispositivo de saída global como alternativa.
-- `storage` escolhe LocalAppData ou XDG, trata locks e troca atômica de imagens. Credenciais usam o contrato `Vault` separado. O provedor Linux continua Secret Service. O Windows separa os provedores de volume da 8D. A 8F inclui HTTP autenticado e cofre DPAPI.
+- `services` e `spotify_models` mantêm capacidades, resultados, HTTP e validações portáveis. `MediaState` e `Track` continuam no módulo puro `mpris_state` para manter os consumidores. `Media` cobre observação e controle. No Linux continua a restauração original por nível. Sem dispositivo de saída global como alternativa.
+- `storage` escolhe LocalAppData ou XDG, trata locks e troca atômica de imagens. Credenciais usam o contrato `Vault` separado. O provedor Linux continua Secret Service. A 8F inclui HTTP autenticado e cofre DPAPI.
 - `HostSession` aceita agendador, codec e serviços injetados. `transport` continua a entrada Linux com Soup e GLib. `async_transport.taurilanzi(argv, factory)` valida os quatro argumentos, aceita somente registro de plugin, conecta ao loopback com [websockets](https://websockets.readthedocs.io/en/stable/reference/asyncio/client.html) e cria uma sessão por conexão. A fábrica recebe send e pode construir HostSession com AsyncScheduler dentro do loop. O retorno verdadeiro de send indica entrada na fila local. Limites de 2 MiB por mensagem e 32 pendentes. Sem replay. Fechamento normal ou cancelamento encerra. Falha de conexão admite mais duas tentativas com espera de 250 e 500 ms. A pilha gráfica continua usando GI. O carregamento local Windows usa asyncio. A integração 8F é opcional no laboratório.
 - `encoders.experimental_manifest` produz cópia em memória com Encoder nas dez ações compatíveis, sem mudar os UUIDs, o manifesto de entrega ou a Wide. O [protocolo](https://github.com/fstechlabs/taurilanzi/blob/0673cff7285e160e5425635ef5e1c360f8a6a040/src-tauri/src/plugins/elgato/protocol.rs) informa controller, coordinates, contexto, ação e dispositivo. O [despacho](https://github.com/fstechlabs/taurilanzi/blob/0673cff7285e160e5425635ef5e1c360f8a6a040/src-tauri/src/engine/dials.rs) entrega uma atribuição de plugin por dial. `Routes.bind` associa press, release, left e right a UUIDs existentes por contexto. Criar as rotas por sessão e atualizar na atribuição. Ainda sem persistência da seleção de gestos pelo inspector. Os eventos atuais usam ±1, a normalização admite lotes inteiros de 1 a 256 passos por pacote como limite defensivo. Não inferir pressão apenas de pressed=false durante o giro.
 - Para outro host, adaptar registro, ciclo de vida, eventos, dados do inspector e codificação das imagens ao contrato de sessão. O Studio pode precisar de pacote .ulanziPlugin com inicialização JS e ponte nativa. A aceitação dos UUIDs e a geometria exigem ensaio isolado antes de decidir.
