@@ -22,7 +22,6 @@ async def measure(root):
     from great_spotify import render
     from great_spotify.async_transport import serve_host
     from great_spotify.windows_media import WindowsMedia
-    from great_spotify.windows_methods import VolumeMethods
     from great_spotify.windows_runtime import WindowsRuntime
     from great_spotify.runtime import load_manifest
     from great_spotify.visual_assets import AssetStore
@@ -53,7 +52,7 @@ async def measure(root):
     native = Native(player)
     media = WindowsMedia(native)
     engine = Engine(AssetStore(root / "assets"))
-    volume = VolumeMethods(lambda: Level(.8), lambda: Level(.3))
+    volume = Level(.3)
     runtime = WindowsRuntime(media, load_manifest(), None, visual=engine, volume=volume)
     art = runtime.artwork
     connected = asyncio.Event()
@@ -130,7 +129,7 @@ async def measure(root):
         for i, entry in enumerate(load_manifest()["Actions"], 1):
             name = entry["UUID"].split(".")[-1]
             if name not in ("widekey", "playpause"):
-                show(name, i, volumeMethod="mixer" if name == "volumedown" else "internal",
+                show(name, i,
                      visual=dict(schemaVersion=1, controls=dict(volumeMode="always", showBar=True)))
 
     def progress():
@@ -162,7 +161,7 @@ async def measure(root):
     async def levels():
         for n in range(60):
             start = clock()
-            volume.provider("internal").set((n + 1) / 100, n % 5 == 0)
+            volume.set((n + 1) / 100, n % 5 == 0)
             await asyncio.sleep(.06)
             if last["volumeup"] < start:
                 raise RuntimeError("Quadro de volume ausente.")
@@ -171,7 +170,7 @@ async def measure(root):
     def detach():
         native.sessions = ()
         native.emit("Sessions")
-        volume.select(set())
+        volume.available = False
         host._volume_changed()
 
     def idle():

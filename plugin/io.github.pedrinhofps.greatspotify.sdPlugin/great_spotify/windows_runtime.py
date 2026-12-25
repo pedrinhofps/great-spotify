@@ -7,10 +7,10 @@ from .windows_artwork import WindowsArtwork
 from .encoders import EVENTS, GESTURES, Routes, experimental_manifest
 from .runtime import ENCODER, LIKE, PLAYLIST, HostSession
 from .scheduling import AsyncScheduler
-from .settings import ACTION_PREFIX, read_settings, volume_method, VolumeOptions, MuteOptions
+from .settings import ACTION_PREFIX, read_settings, VolumeOptions
 
 
-OPTION_KEYS = {"previousMode", "restartThresholdSeconds", "volumeStep", "volumeLimit", "volumeMethod",
+OPTION_KEYS = {"previousMode", "restartThresholdSeconds", "volumeStep", "volumeLimit",
                "restoreMode", "restoreVolume", "repeatMode", "repeatOrder", "playlistUri"}
 
 
@@ -20,7 +20,6 @@ class MediaSession(HostSession):
         declared = experimental_manifest(manifest)
         self.routes = Routes(declared, self._dispatch)
         self.options = {}
-        self.method_status = {}
         self.last_rotation_like = None
         super().__init__(declared, *args, **kwargs, on_dial=self._dial)
         if identity:
@@ -59,8 +58,7 @@ class MediaSession(HostSession):
                       or self.like_previews or any(self._like_bindings())
                       or any("showLike" in style.flags and self._wide_state(options) is self.media.state
                              for _, options, style in self._wide_sources())
-                      or any(o.uri for o, _ in self.playlists.targets.values())
-                      or "internal" in self.volume.active)
+                      or any(o.uri for o, _ in self.playlists.targets.values()))
             self.identity.sync(bool(wanted))
 
     def _spotify_command(self, context_id, payload):
@@ -75,47 +73,13 @@ class MediaSession(HostSession):
         super()._handle(packet)
         if self.connected and packet.event not in EVENTS:
             self.controls.cancel_obsolete_media()
-            self._sync_methods()
-            # O primeiro status pode chegar antes do aviso de abertura do WebView.
+            self._sync_identity()
+            # O WebView pode pedir status antes de o host anunciar o inspector.
             if (packet.event == "propertyInspectorDidAppear" and self.spotify
                     and packet.context in self.visual_inspectors
-                    and (packet.action == ENCODER or self._is_dial(packet.context)
-                         or self._volume_action(packet.action))):
+                    and any(action in (LIKE, PLAYLIST)
+                            for action in self.routes.bindings.get(packet.context, {}).values())):
                 self._spotify_command(packet.context, {"operation": "status"})
-
-    def _volume_changed(self):
-        super()._volume_changed()
-        self._report_methods()
-
-    def _report_methods(self):
-        if not self.connected or not hasattr(self.volume, "provider"):
-            return
-        for context in self.method_status.keys() - self.visual_inspectors.keys():
-            del self.method_status[context]
-        for context, action in tuple(self.visual_inspectors.items()):
-            if not (self._volume_action(action) or self._is_dial(context) or action == ENCODER):
-                continue
-            status = {method: self.volume.provider(method).available for method in ("internal", "mixer")}
-            if self.method_status.get(context) != status:
-                self.method_status[context] = status
-                if not self._emit(self.codec.context_message(
-                        "sendToPropertyInspector", context, {"volumeAvailable": status})):
-                    return
-
-    def _is_dial(self, context):
-        return context in self.contexts and self.contexts[context].encoder is not None
-
-    def _sync_methods(self):
-        if hasattr(self.volume, "select"):
-            settings = [b.settings for b in self.contexts.values() if not b.encoder] + list(self.options.values())
-            methods = {volume_method(s) for s in settings
-                       if s and isinstance(s.options, (VolumeOptions, MuteOptions))}
-            for context, (_, _, method, _) in self.control_previews.items():
-                if self._volume_action(self.visual_inspectors.get(context, "")):
-                    methods.add(method)
-            self.volume.select(methods)
-            self._report_methods()
-        self._sync_identity()
 
     def _dial_likes(self):
         return any(LIKE in actions.values() for actions in self.routes.bindings.values())
@@ -209,11 +173,17 @@ class MediaSession(HostSession):
             self.identity.sync(False)
         self.routes.bindings.clear()
         self.options.clear()
-        self.method_status.clear()
-        if hasattr(self.volume, "select"):
-            self.volume.select(set())
         self.media.cancel_command()
         self.scheduler.close()
+
+
+class UnavailableVolume:
+    """Sem escrita local confirmável. Nunca delegar volume a GSMTC ou à conta."""
+    available = False
+
+    @staticmethod
+    def subscribe_volume(notify):
+        return lambda: None
 
 
 class WindowsRuntime:
@@ -221,12 +191,12 @@ class WindowsRuntime:
     def __init__(self, media, manifest, memory, *, volume=None, visual=None, web=None):
         self.web = web
         self.media = media
-        self.volume = volume
+        self.volume = volume if volume is not None else UnavailableVolume()
         self.visual = visual
         self.artwork = WindowsArtwork(media, http=web.http if web else None,
                                       clear=getattr(visual, "clear_media", None))
         self.manifest = manifest
-        self.controls = PlaybackControls(media, memory, volume=volume)
+        self.controls = PlaybackControls(media, memory, volume=self.volume)
 
     def session(self, send):
         return MediaSession(self.manifest, send, media=self.media, controls=self.controls,

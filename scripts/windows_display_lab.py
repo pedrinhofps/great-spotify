@@ -73,7 +73,7 @@ async def integrated(runtime):
             reader = asyncio.create_task(receive())
             await send(dock())
             await send(placement("playpause", "square"))
-            await send(placement("mute", "volume", 2, volumeMethod="mixer"))
+            await send(placement("mute", "volume", 2))
             await until(lambda: "square" in received and "volume" in received)
             with ExitStack() as stack:
                 aliases = ("firefox", "chrome", "edge", "vlc")
@@ -141,7 +141,6 @@ async def integrated(runtime):
             await until(lambda: player not in media._registry.values())
             report["removed"] = True
             report["decoded"] = runtime.artwork.decoded
-            report["mixer"] = bool(runtime.volume.provider("mixer").native.managers)
             done.set_result(report)
         except Exception as exc:
             done.set_exception(exc)

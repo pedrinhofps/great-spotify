@@ -96,9 +96,6 @@ async def observe(output, integrated=False):
             report["decoded"] = bool(data and decode_image(data).get_width())
         report["ready_ms"] = elapsed()
         # Somente descoberta, em perfil descartável. Sem comandos ou OAuth.
-        runtime.volume.select({"mixer"})
-        report["mixer_ms"] = elapsed()
-        report["audio_outputs"] = len(runtime.volume.provider("mixer").native.managers)
         result = render(output)
         await asyncio.sleep(0)
         unsubscribe()

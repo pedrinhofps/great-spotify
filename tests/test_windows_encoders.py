@@ -1,4 +1,4 @@
-"""Roteamento real com mídia ausente e sessão de mixer sintética."""
+"""Roteamento real com mídia ausente e slider sintético."""
 import asyncio
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -8,11 +8,9 @@ from unittest.mock import Mock
 from great_spotify.runtime import ENCODER, load_manifest
 from great_spotify.settings import ACTION_PREFIX
 from great_spotify.windows_media import WindowsMedia
-from great_spotify.windows_methods import VolumeMethods
 from great_spotify.windows_runtime import WindowsRuntime
-from great_spotify.windows_volume import WindowsVolume
 from test_host_portable import DIAL, KEY, message
-from test_windows_volume import Mixer
+from test_windows_volume import Slider
 
 
 def config(left="none", right="none", press="none", release="none", revision=1):
@@ -30,9 +28,8 @@ class Encoders(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         root = TemporaryDirectory()
         self.addCleanup(root.cleanup)
-        self.mixer = Mixer()
-        self.methods = VolumeMethods(lambda: WindowsVolume(self.mixer, Path(root.name)))
-        self.runtime = WindowsRuntime(WindowsMedia(None), load_manifest(), None, volume=self.methods)
+        self.slider = Slider(Path(root.name))
+        self.runtime = WindowsRuntime(WindowsMedia(None), load_manifest(), None, volume=self.slider)
         self.output = []
         self.connect()
 
@@ -62,7 +59,6 @@ class Encoders(unittest.IsolatedAsyncioTestCase):
         self.send(100)
         self.send("dialDown")
         self.send("dialUp")
-        self.assertFalse(self.methods.active)
         self.send("willDisappear")
         self.send("willAppear", dict(schemaVersion=2, volumeStep=2, volumeMethod="mixer"),
                   action=ACTION_PREFIX+"volumeup")
@@ -70,16 +66,16 @@ class Encoders(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.host.options["a", "right"].options.step, 2)
         self.assertEqual([x["event"] for x in self.output], ["registerPlugin"])
 
-    async def test_original_action_reports_method_changes_only(self):
-        action = ACTION_PREFIX + "mute"
-        self.host.visual_inspectors["a"] = action
-        self.send("willAppear", config(press="mute"), action=action)
-        self.send("didReceiveSettings", config(press=volume("up"), revision=2), action=action)
-        self.host._report_methods()
-        self.assertEqual([p["payload"]["volumeAvailable"] for p in self.output[1:]],
-                         [dict(internal=False, mixer=False), dict(internal=False, mixer=True)])
-        self.send("propertyInspectorDidDisappear", action=action)
-        self.assertFalse(self.host.method_status)
+    async def test_legacy_dial_no_volume_service(self):
+        self.host.disconnect()
+        self.runtime = WindowsRuntime(WindowsMedia(None), load_manifest(), None)
+        self.connect()
+        self.send("willAppear", config(volume("down", 4), volume("up", 7), "mute", "mute"))
+        for key in (-10, 15, "dialDown", "dialUp"):
+            self.send(key)
+            self.assertFalse(self.runtime.volume.available)
+            self.assertEqual(self.host.contexts["a"].last_result.name, "UNAVAILABLE")
+        self.assertEqual([p["event"] for p in self.output], ["registerPlugin"]*2)
 
     async def test_every_action_and_none(self):
         self.host.controls.submit = Mock()
@@ -109,14 +105,13 @@ class Encoders(unittest.IsolatedAsyncioTestCase):
         self.send("didReceiveSettings", config(revision=2), "b", "dock2")
         self.send("didReceiveSettings", second, "b", "dock2")
         await self.settle()
-        self.assertAlmostEqual(self.mixer.sample.level, .74)
-        self.assertTrue(self.mixer.sample.muted)
+        self.assertAlmostEqual(self.slider.memory.read(), .74)
+        self.assertTrue(self.slider.state.muted)
         self.assertEqual(self.host.routes.bindings["b"], {})
         self.send(-100)
         self.send("willDisappear")
         await self.settle()
-        self.assertAlmostEqual(self.mixer.sample.level, .74)
-        self.assertFalse(self.methods.active)
+        self.assertAlmostEqual(self.slider.memory.read(), .74)
         self.assertFalse(self.host.options)
 
     async def test_edges_reconnect_page_and_disconnection(self):
@@ -148,7 +143,7 @@ class Encoders(unittest.IsolatedAsyncioTestCase):
         for _ in range(10):
             self.send(1)
         await self.settle()
-        self.assertAlmostEqual(self.mixer.sample.level, .5)
+        self.assertAlmostEqual(self.slider.level, .5)
         self.send("didReceiveSettings", config(volume("down"), volume("up"), revision=3))
         for n in (10, 50, 100, 256):
             self.send(-256)
@@ -157,7 +152,7 @@ class Encoders(unittest.IsolatedAsyncioTestCase):
                 self.send(1)
             self.assertEqual(len(self.host.controls._pending), 1)
             await self.settle()
-            self.assertAlmostEqual(self.mixer.sample.level, min(n, 100)/100)
+            self.assertAlmostEqual(self.slider.level, min(n, 100)/100)
         self.assertFalse(any(m["event"] == "setImage" for m in self.output))
 
     async def test_sensitive_rotation_and_cleanup(self):
@@ -180,4 +175,4 @@ class Encoders(unittest.IsolatedAsyncioTestCase):
         self.send("willAppear", {"encoder": {"version": 3}})
         self.assertFalse(self.host.routes.bindings["a"])
         self.send(100)
-        self.assertFalse(self.mixer.history)
+        self.assertFalse(self.slider.history)

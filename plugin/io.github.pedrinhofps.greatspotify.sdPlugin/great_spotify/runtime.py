@@ -33,7 +33,7 @@ from .playlist_visual import (LCD_LABELS as PLAYLIST_LCD_LABELS, PLAYLIST_DEFAUL
 from . import encoders, protocol
 from .protocol import valid_id
 from .render import MusicState, NowPlayingFrame, Surface, VisualEngine, VisualState, wide_scroll_distance
-from .settings import ACTION_PREFIX, MAX_REVISION, Settings, VolumeOptions, read_settings, volume_method
+from .settings import ACTION_PREFIX, MAX_REVISION, Settings, VolumeOptions, read_settings
 from .spotify_library import LABELS as LIBRARY_LABELS, READ, TOGGLE, target_for
 from .spotify_catalog import COLLABORATIVE, MAX_BROWSE_OFFSET, PRIVATE, SAVED, content_uri, typed_uri
 from .spotify_credentials import SCOPES, client_id
@@ -200,7 +200,7 @@ class HostSession:
         # O valor indica se a identidade anunciada permite também LCD quadrado.
         self.lcd_devices: dict[str, bool] = {}
         self.visual_inspectors: dict[str, str] = {}
-        self.control_previews: dict[str, tuple[ControlVisual, int | None, str,
+        self.control_previews: dict[str, tuple[ControlVisual, int | None,
                                                 tuple[VisualState, ControlFrame | None, str]]] = {}
         self.cancel_visual_updates: Callable[[], None] | None = None
         self.connected = False
@@ -790,7 +790,7 @@ class HostSession:
         binding.last_result = result
         if activation != binding.activation:
             return
-        if (not self._can_show_effect(context_id, binding) or self._visual_state(binding.action, volume_method(binding.settings)) is not VisualState.READY
+        if (not self._can_show_effect(context_id, binding) or self._visual_state(binding.action) is not VisualState.READY
                 or result in (CommandResult.STALE, CommandResult.CANCELLED)):
             return
         style = self._control_style(binding)
@@ -817,7 +817,7 @@ class HostSession:
         return (binding.themed or binding.settings).control_visual or CONTROL_DEFAULTS[binding.action.removeprefix(ACTION_PREFIX)]
 
     def _press_effect(self, context_id: str, binding: ActionContext) -> None:
-        if not self._can_show_effect(context_id, binding) or self._visual_state(binding.action, volume_method(binding.settings)) is not VisualState.READY:
+        if not self._can_show_effect(context_id, binding) or self._visual_state(binding.action) is not VisualState.READY:
             return
         style = self._control_style(binding)
         now = self.clock()
@@ -925,12 +925,9 @@ class HostSession:
     def _volume_action(self, action):
         return self.volume is not None and action.removeprefix(ACTION_PREFIX) in VOLUME_ACTIONS
 
-    def _volume_provider(self, method):
-        return self.volume.provider(method) if hasattr(self.volume, "provider") else self.volume
-
-    def _visual_state(self, action: str, method="internal") -> VisualState:
+    def _visual_state(self, action: str) -> VisualState:
         if self._volume_action(action):
-            return VisualState.READY if self._volume_provider(method).available else VisualState.UNAVAILABLE
+            return VisualState.READY if self.volume.available else VisualState.UNAVAILABLE
         if action == PLAYLIST:
             return VisualState.READY
         if self.media is None or not self.media.available:
@@ -975,8 +972,7 @@ class HostSession:
             options = self._control_style(binding)
             step = binding.settings.options.step if isinstance(binding.settings.options, VolumeOptions) else None
             feedback = binding.effect.frame(self.clock(), options) if binding.effect is not None else Feedback()
-            status, control, _ = self._control_snapshot(binding.action, options, step, feedback,
-                                                        volume_method(binding.settings))
+            status, control, _ = self._control_snapshot(binding.action, options, step, feedback)
             # Não consultar o compositor por mudanças de mídia que não
             # alteram o controle. Ajustes e reconexão sempre repintam.
             projection = style, status, control
@@ -987,12 +983,12 @@ class HostSession:
         self.present_lcd(context_id, binding, frame)
 
     def _control_snapshot(self, action: str, options: ControlVisual, step: int | None,
-                          feedback: Feedback = Feedback(), method="internal") -> tuple[VisualState, ControlFrame | None, str]:
-        status = self._visual_state(action, method)
+                          feedback: Feedback = Feedback()) -> tuple[VisualState, ControlFrame | None, str]:
+        status = self._visual_state(action)
         if status is not VisualState.READY:
             return status, None, status.value
         kind = action.removeprefix(ACTION_PREFIX)
-        state = self._volume_provider(method).state if self._volume_action(action) else self.media.state
+        state = self.volume.state if self._volume_action(action) else self.media.state
         index = state_index(kind, state)
         label = LABELS[kind][index] if index is not None else ""
         return status, control_frame(kind, state, options, step, feedback), label
@@ -1012,7 +1008,7 @@ class HostSession:
                 schedule = True
             if binding.effect is not None and binding.action != LIKE:
                 schedule = True
-                if self._visual_state(binding.action, volume_method(binding.settings)) is VisualState.READY:
+                if self._visual_state(binding.action) is VisualState.READY:
                     # A confirmação e PropertiesChanged normalmente chegam na mesma janela.
                     binding.effect.repaint_at = binding.effect.repaint_at or self.clock() + ANIMATION_TICK
                     continue
@@ -1031,14 +1027,14 @@ class HostSession:
                 self._update_image(context_id, binding, observed=True)
         self._control_previews(True)
 
-    def _control_previews(self, mixer):
-        for context_id, (options, step, method, previous) in tuple(self.control_previews.items()):
+    def _control_previews(self, volume):
+        for context_id, (options, step, previous) in tuple(self.control_previews.items()):
             action = self.visual_inspectors.get(context_id)
-            if action is None or self._volume_action(action) != mixer:
+            if action is None or self._volume_action(action) != volume:
                 continue
-            current = self._control_snapshot(action, options, step, method=method)
+            current = self._control_snapshot(action, options, step)
             if current != previous:
-                self.control_previews[context_id] = options, step, method, current
+                self.control_previews[context_id] = options, step, current
                 if not self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"visualStateChanged": True})):
                     break
 
@@ -1472,12 +1468,9 @@ class HostSession:
                 state = PREVIEW_STATES.get(preview_state) if isinstance(preview_state, str) else None
                 self.control_previews.pop(context_id, None)
                 if preview_state == "actual" or preview_state is None:
-                    method = payload.get("volumeMethod")
-                    if method not in ("internal", "mixer"):
-                        method = volume_method(getattr(self.contexts.get(context_id), "settings", None))
-                    state, control, label = self._control_snapshot(action, option, step, method=method)
+                    state, control, label = self._control_snapshot(action, option, step)
                     if preview_state == "actual" and self.visual_inspectors.get(context_id) == action:
-                        self.control_previews[context_id] = option, step, method, (state, control, label)
+                        self.control_previews[context_id] = option, step, (state, control, label)
                 else:
                     examples = (*CONTROL_EXAMPLES[kind], "pressed", "temporary-volume", "error")
                     control = sample_control(kind, preview_state, option, step) if preview_state in examples else None

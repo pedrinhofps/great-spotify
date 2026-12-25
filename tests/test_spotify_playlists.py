@@ -82,8 +82,6 @@ class API:
                     self.shuffle = query["state"] == "true"
                 if name == "repeat":
                     self.repeat = query["state"]
-                if name == "volume":
-                    self.device["volume_percent"] = query["volume_percent"]
             return result(status=204)
         if path.endswith(("/items", "/tracks")) and path.startswith(("/playlists/", "/albums/")):
             if self.fail_items:
@@ -293,15 +291,15 @@ class PlaylistsTests(unittest.TestCase):
 
     def test_first_and_preferences_each_confirmed(self):
         self.allow()
-        self.start(replace(self.options, shuffle="on", repeat="context", volume_mode="set", volume=22))
+        self.start(replace(self.options, shuffle="on", repeat="context"))
         self.expect("started")
         self.assertEqual(self.api.context, PLAYLIST)
         self.assertEqual(self.api.track, FIRST)
         self.assertTrue(self.api.shuffle)
         self.assertEqual(self.api.repeat, "context")
-        self.assertEqual(self.api.device["volume_percent"], 22)
+        self.assertEqual(self.api.device["volume_percent"], 31)
         self.assertEqual([p for p, _, _ in self.api.writes()],
-                         ["/me/player/play", "/me/player/shuffle", "/me/player/repeat", "/me/player/volume"])
+                         ["/me/player/play", "/me/player/shuffle", "/me/player/repeat"])
 
     @patch("great_spotify.spotify_playlists.socket.gethostname", return_value="Desktop de ensaio")
     def test_legacy_start_modes_and_shuffle_use_only_context_play(self, _hostname):
@@ -424,12 +422,11 @@ class PlaylistsTests(unittest.TestCase):
         self.expect("forbidden")
         self.assertEqual(len(self.api.writes()), 1)
 
-    def test_volume_unsupported_stays_partial_and_rate_limit_blocks_write(self):
+    def test_volume_unsupported_is_irrelevant_and_rate_limit_blocks_write(self):
         self.allow()
         self.api.device["supports_volume"] = False
-        self.start(replace(self.options, volume_mode="set"))
-        self.expect("partial")
-        self.assertEqual(self.out[-1][1], ("Volume",))
+        self.start()
+        self.expect("started")
         self.assertEqual(len(self.api.writes()), 1)
         self.api.context = ALBUM
         for err in ("rate_limited", "quota_exceeded"):

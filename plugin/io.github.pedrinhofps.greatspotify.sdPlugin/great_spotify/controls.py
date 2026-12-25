@@ -10,7 +10,7 @@ from .services import CommandResult, Completion, Media
 from .mpris_state import SPOTIFY, MediaState
 from .settings import (
     ACTION_PREFIX, MuteOptions, PreviousMode, PreviousOptions, RepeatOptions,
-    RestoreMode, Settings, VolumeOptions, volume_method,
+    RestoreMode, Settings, VolumeOptions,
 )
 from .volume_memory import VolumeMemory
 
@@ -103,8 +103,6 @@ class PlaybackControls:
     def _provider(self, action, settings):
         if self.volume is None or action not in VOLUME_ACTIONS:
             return self.media
-        if hasattr(self.volume, "provider"):
-            return self.volume.provider(volume_method(settings))
         return self.volume
 
     def submit(self, action_id: str, settings: Settings | None, done: Completion, *,
@@ -158,13 +156,13 @@ class PlaybackControls:
         if active and not active.current():
             self.media.cancel_command()
 
-    def _extend_batch(self, batch, remote):
+    def _extend_batch(self, batch, batched):
         first = batch[0]
         while self._pending:
             other = self._pending[0]
             if other.provider is not first.provider:
                 break
-            if remote:
+            if batched:
                 if (not isinstance(other.settings.options, VolumeOptions)
                         or other.target != first.target or not other.current()
                         or other.session != first.session):
@@ -187,9 +185,9 @@ class PlaybackControls:
                 batch = [first]
                 options = first.settings.options
                 provider = self._provider(first.action, first.settings)
-                remote = first.action in VOLUME_ACTIONS and hasattr(provider, "submit_batch")
+                batched = first.action in VOLUME_ACTIONS and hasattr(provider, "submit_batch")
                 if isinstance(options, VolumeOptions):
-                    self._extend_batch(batch, remote)
+                    self._extend_batch(batch, batched)
                 self._active_media = first if first.action not in VOLUME_ACTIONS else None
 
                 self._working = True
@@ -213,19 +211,15 @@ class PlaybackControls:
                         self._volume(batch, finish)
                     else:
                         def stepped(value, intents=batch):
-                            # Durante os GETs ainda não existe um valor de escrita.
-                            # Fechar o lote uma única vez, antes de calcular o PUT.
-                            if remote and first.ticks:
+                            # Consolidar giros recebidos até a leitura do controle.
+                            if batched and first.ticks:
                                 self._extend_batch(intents, True)
                             return self._stepped(value, intents)
 
-                        if remote:
-                            def current(intents=batch):
-                                return all(i.session == self._session and i.current() for i in intents)
+                        def current(intents=batch):
+                            return all(i.session == self._session and i.current() for i in intents)
 
-                            provider.submit_batch(first.target, options, stepped, current, finish)
-                        else:
-                            finish(provider.apply(first.target, options, stepped))
+                        provider.submit_batch(first.target, options, stepped, current, finish)
                         if self._pending:
                             self._defer()
                         break

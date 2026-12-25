@@ -79,7 +79,6 @@ class Device:
     active: bool
     restricted: bool
     private: bool
-    volume: bool
 
     @property
     def eligible(self):
@@ -95,7 +94,7 @@ class Device:
 
     def public(self):
         return {"name": self.name, "type": self.kind, "active": self.active,
-                "restricted": self.restricted or self.private, "volume": self.volume, "eligible": self.local_candidate}
+                "restricted": self.restricted or self.private, "eligible": self.local_candidate}
 
 
 def parse_device(raw):
@@ -106,7 +105,7 @@ def parse_device(raw):
         return None
     return Device(identity, plain_text(raw.get("name"), 100), plain_text(raw.get("type"), 40),
                   raw.get("is_active") is True, raw.get("is_restricted") is not False,
-                  raw.get("is_private_session") is not False, raw.get("supports_volume") is True)
+                  raw.get("is_private_session") is not False)
 
 
 @dataclass(frozen=True)
@@ -120,7 +119,6 @@ class PlaybackState:
     timestamp: int | None
     shuffle: bool | None
     repeat: str
-    volume: int | None
 
     def matches(self, uri):
         if typed_uri(uri, "track"):
@@ -149,8 +147,7 @@ def parse_state(raw):
     timestamp = raw.get("timestamp")
     return PlaybackState(parse_device(device), uri, track, original, playing if type(playing) is bool else None,
                          nonnegative(raw.get("progress_ms")), timestamp if type(timestamp) is int else None,
-                         shuffle if type(shuffle) is bool else None, raw.get("repeat_state"),
-                         nonnegative(device.get("volume_percent")) if isinstance(device, dict) else None)
+                         shuffle if type(shuffle) is bool else None, raw.get("repeat_state"))
 
 
 @dataclass
@@ -652,7 +649,7 @@ class SpotifyPlaylists:
         if self.identity:
             binding = self.identity()
 
-            def verified(live, state, _volume, error):
+            def verified(live, state, error):
                 nonlocal target, device, gate
                 if not live:
                     finish(error_state(error))
@@ -699,9 +696,6 @@ class SpotifyPlaylists:
             if options.repeat != "keep":
                 prefs.append(("repeat", "state", options.repeat, "Repetição",
                               lambda state: state.repeat == options.repeat))
-            if options.volume_mode == "set":
-                prefs.append(("volume", "volume_percent", options.volume, "Volume",
-                              lambda state: state.volume == options.volume))
 
         def correct_state(state):
             return (self._validate_device(state, device) == "" and state.playing is playing
@@ -772,10 +766,6 @@ class SpotifyPlaylists:
             if not state or not correct_state(state):
                 failures.extend(pref[3] for pref in prefs[index:])
                 finish("partial", tuple(failures))
-                return
-            if path == "volume" and not state.device.volume:
-                failures.append(label)
-                preference(index + 1, state)
                 return
             if verify(state):
                 preference(index + 1, state)

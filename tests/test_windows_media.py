@@ -384,7 +384,9 @@ class MediaTests(unittest.IsolatedAsyncioTestCase):
         info.AutoRepeatMode = None
         self.session.emit("PlaybackInfo")
         await settle()
-        for name in ("next", "shuffle", "repeat", "volumeup"):
+        for name in ("volumeup", "volumedown", "mute"):
+            self.assertEqual(await self.press(name), R.UNAVAILABLE)
+        for name in ("next", "shuffle", "repeat"):
             self.assertEqual(await self.press(name), R.UNSUPPORTED)
         self.assertFalse(self.native.sent)
         self.assertEqual(await self.press("playpause"), R.CONFIRMED)

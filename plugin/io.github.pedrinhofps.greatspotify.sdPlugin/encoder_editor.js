@@ -13,17 +13,13 @@ const DIAL_ACTIONS = {
   like: "Curtir/Descurtir música", playlist: "Reproduzir playlist",
 };
 const DIAL_FIELDS = {
-  volumeStep: "Passo (p.p.)", volumeLimit: "Máximo (%)", volumeMethod: "Método de volume",
+  volumeStep: "Passo (p.p.)", volumeLimit: "Máximo (%)",
   restoreMode: "Ao restaurar", restoreVolume: "Volume fixo (%)",
   previousMode: "Ao voltar", restartThresholdSeconds: "Reiniciar a partir de (s)",
   repeatMode: "Repetição", repeatOrder: "Sequência",
 };
 function movementFields(action) {
-  const fields = Object.entries(ACTION_FIELDS.get(action) ?? {});
-  if (["volumeup", "volumedown", "mute"].includes(action)) {
-    fields.push(["volumeMethod", {id: "#volume-method", initial: "internal", choices: ["internal", "mixer"]}]);
-  }
-  return fields;
+  return Object.entries(ACTION_FIELDS.get(action) ?? {});
 }
 
 function movement(action, source = {}) {
@@ -83,12 +79,14 @@ function encoderEditor(form, kind, send, save) {
       ". Escolha abaixo o que cada movimento faz.", "hint"));
   }
   form.prepend(panel);
+  const notice = create("p", LOCAL_VOLUME_NOTICE, "hint");
+  panel.append(notice);
   const status = document.querySelector("#save-status");
   panel.after(status);
   const cards = new Map();
   const playlistPanel = document.querySelector("#playlist-content");
   const uri = document.querySelector("#playlist-uri");
-  let editor, active, connection, volumeAvailable, enabled = false;
+  let editor, active, connection, enabled = false;
   const complete = create("button", "Completar volume e mudo", "subtle");
   complete.id = "dial-volume";
   function additions() {
@@ -122,11 +120,17 @@ function encoderEditor(form, kind, send, save) {
     editor.show();
   }
 
+  let requested = false;
   function refresh() {
     complete.hidden = !["mute", "volumeup", "volumedown"].includes(kind) || !Object.keys(additions()).length;
-    const needsAccount = [...cards.values()].some(({value}) =>
-      value.volumeMethod === "internal" || ["like", "playlist"].includes(value.action));
-    document.querySelector("#spotify-connection").hidden = !needsAccount;
+    const actions = [...cards.values()].map(card => card.value.action);
+    notice.hidden = !actions.some(action => ["mute", "volumeup", "volumedown"].includes(action));
+    const needsAccount = actions.some(action => ["like", "playlist"].includes(action));
+    const account = document.querySelector("#spotify-connection");
+    if (needsAccount && !connection && !requested) {
+      requested = send("sendToPlugin", {command: "spotify-connection", operation: "status"});
+    }
+    account.hidden = !needsAccount;
   }
 
   function render(card, value) {
@@ -141,7 +145,6 @@ function encoderEditor(form, kind, send, save) {
       }
     }
     card.value = value;
-    card.note = null;
     const {action} = value;
     card.choice.value = action;
     card.fields.replaceChildren();
@@ -193,12 +196,6 @@ function encoderEditor(form, kind, send, save) {
       card.fields.append(row);
       if (field.when) conditional.push([row, field.when]);
     }
-    if (action === "mute") hint("O último volume é memorizado por destino.");
-    if (value.volumeMethod) {
-      const note = create("p", "", "hint");
-      card.fields.append(note);
-      card.note = note;
-    }
     update();
   }
 
@@ -226,7 +223,6 @@ function encoderEditor(form, kind, send, save) {
       const step = v.volumeStep && Number.isInteger(v.volumeStep) ? " · " + v.volumeStep + " p.p." : "";
       const blocked = v.action === "like" && !v.allowRotation && ["left", "right"].includes(key);
       result.textContent = DIAL_ACTIONS[v.action] + step + (blocked ? " · bloqueado" : "");
-      if (this.note) this.note.textContent = volumeHint(v.volumeMethod, volumeAvailable);
     }};
     cards.set(key, card);
     function replace(action) {
@@ -274,10 +270,6 @@ function encoderEditor(form, kind, send, save) {
       editor?.enable(ready);
     },
     receive(payload) {
-      if (object(payload.volumeAvailable)) {
-        volumeAvailable = payload.volumeAvailable;
-        for (const card of cards.values()) card.update();
-      }
       if (payload.spotifyConnection) connection = payload.spotifyConnection;
       if (active) {
         editor.connection(payload.spotifyConnection);

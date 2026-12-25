@@ -12,8 +12,6 @@ class PlaylistOptions:
     memory: str = "off"
     shuffle: str = "keep"
     repeat: str = "keep"
-    volume_mode: str = "keep"
-    volume: int = 50
     device_mode: str = "auto"
 
     @classmethod

@@ -232,16 +232,7 @@ function spotifyConnection(panel, send) {
   return {receive, unavailable, open() { if (panel.open) request("status"); }, close() { clearTimeout(timer); }};
 }
 
-function volumeHint(method, available) {
-  if (method === "mixer") {
-    return available?.mixer === false
-      ? "Mixer indisponível. Reproduza áudio no aplicativo Spotify deste computador."
-      : "Ajusta apenas o Spotify no mixer do Windows. Não exige conexão de conta.";
-  }
-  return available?.internal === false
-    ? "Volume interno indisponível. Toque uma faixa no Spotify Premium deste PC e confira o vínculo em Conta Spotify."
-    : "Requer internet, Spotify Premium, conta conectada e este computador confirmado como destino.";
-}
+const LOCAL_VOLUME_NOTICE = "Volume interno indisponível nesta prévia. Não foi possível confirmar o ajuste da barra do Spotify. Suas configurações ficam salvas.";
 
 function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) {
   closeInspector?.();
@@ -281,7 +272,14 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
   const isPlaylist = !dial && kind === "playlist";
   const playlist = isPlaylist ? playlistEditor(sendToHost, () => { updateControls(true); scheduleSave(true); }) : null;
   const spotifyPanel = document.querySelector("#spotify-connection");
-  const spotify = (dial || VISUAL_KINDS.has(kind)) && spotifyPanel ? spotifyConnection(spotifyPanel, sendToHost) : null;
+  const localVolume = windows && !dial && ["volumeup", "volumedown", "mute"].includes(kind);
+  const notice = document.querySelector("#local-volume-status");
+  if (notice) {
+    notice.hidden = !localVolume;
+    notice.textContent = localVolume ? LOCAL_VOLUME_NOTICE : "";
+  }
+  const spotify = !localVolume && (dial || VISUAL_KINDS.has(kind)) && spotifyPanel ? spotifyConnection(spotifyPanel, sendToHost) : null;
+  if (spotifyPanel && localVolume) spotifyPanel.hidden = true;
   if (wide) {
     groups.set(kind, document.querySelector("#wide-options"));
     form.dataset.kind = "wide";
@@ -290,13 +288,6 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
     if (windows && hint?.textContent) hint.textContent = hint.textContent.replace("via MPRIS", "do Windows");
   }
   const fields = dial ? [] : Object.entries(ACTION_FIELDS.get(kind) ?? {});
-  const methodRow = document.querySelector("#volume-method-row");
-  const windowsVolume = !dial && ["volumeup", "volumedown", "mute"].includes(kind)
-    && windows;
-  if (methodRow) methodRow.hidden = !windowsVolume;
-  if (windowsVolume) {
-    fields.push(["volumeMethod", {id: "#volume-method", initial: "internal", choices: ["internal", "mixer"]}]);
-  }
   const visualGroup = document.querySelector("#visual-options");
   if (visualGroup) visualGroup.hidden = true;
   const visual = !dial && VISUAL_KINDS.has(kind) && visualGroup
@@ -319,6 +310,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
     document.querySelector("#wide-animation").hidden = false;
   }
   const managed = new Set(["schemaVersion", "revision", "debug", "debugLogging", ...fields.map(([name]) => name)]);
+  managed.add("volumeMethod"); // Descartar apenas o seletor legado no próximo salvamento.
   if (encoder) managed.add("encoder");
   if (visual) {
     managed.add("visual");
@@ -341,7 +333,6 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
   let awaitingLegacy;
   let lastLegacy;
   let themeLink;
-  let volumeAvailable;
 
   function applies(definition) {
     if (definition.except) return inputs[definition.except[0]].value !== definition.except[1];
@@ -349,9 +340,6 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
   }
 
   function updateControls(editable) {
-    if (windowsVolume) {
-      document.querySelector("#volume-method-hint").textContent = volumeHint(inputs.volumeMethod.value, volumeAvailable);
-    }
     if (restore) restore.disabled = !editable;
     if (restoreAnimation) restoreAnimation.disabled = !editable;
     visual?.enable(editable);
@@ -623,7 +611,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
       return;
     }
     spotify?.open();
-    if (isPlaylist || dial) sendToHost("sendToPlugin", {command: "spotify-connection", operation: "status"});
+    if (isPlaylist) sendToHost("sendToPlugin", {command: "spotify-connection", operation: "status"});
     awaitSettings(false);
   };
   socket.onclose = socket.onerror = disconnected;
@@ -652,10 +640,6 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
       visual?.receive(packet.payload);
       personal?.receive(packet.payload);
       spotify?.receive(packet.payload.spotifyConnection);
-      if (windowsVolume && object(packet.payload.volumeAvailable)) {
-        volumeAvailable = packet.payload.volumeAvailable;
-        document.querySelector("#volume-method-hint").textContent = volumeHint(inputs.volumeMethod.value, volumeAvailable);
-      }
       encoder?.receive(packet.payload);
       playlist?.connection(packet.payload.spotifyConnection);
       playlist?.receive(packet.payload.playlistResponse);

@@ -336,7 +336,7 @@ class SpotifyLibrary:
 
                 self._contains(uri, reconciled)
 
-            def dispatch(live, _state=None, _volume=None, error=""):
+            def dispatch(live, _state=None, error=""):
                 if not active():
                     return
                 if not live or not self.confirmed or not still_current():

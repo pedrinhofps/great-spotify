@@ -62,22 +62,12 @@ def platform(name: str = sys.platform) -> Platform:
     if name == "linux":
         return Platform(name, "mpris", "mpris", "secret-service", "soup", "soup")
     if name == "win32":
-        return Platform(name, media="gsmtc", volume="core-audio", socket="websockets")
+        return Platform(name, media="gsmtc", socket="websockets")
     raise Unavailable("Sistema operacional sem suporte.")
 
 
 class Volume(Protocol):
     def set_volume(self, volume: float, done: Completion) -> None: ...
-
-
-class SessionVolume(Volume, Protocol):
-    """Opcional. No mixer, nível e mudo da mesma sessão são independentes."""
-    muted: bool | None
-    level: float | None
-    target_generation: int
-
-    def set_muted(self, muted: bool, done: Completion) -> None: ...
-    def subscribe_volume(self, receive: Callable[[], None]) -> Callable[[], None]: ...
 
 
 class Media(Volume, Protocol):

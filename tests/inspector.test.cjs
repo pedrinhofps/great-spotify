@@ -22,7 +22,7 @@ function inspector(withVisual = false, withPersonal = false, withSpotify = false
     "#restore-behavior": {disabled: true},
     "#settings": {dataset: {}},
   };
-  for (const id of ["#volume-method-row", "#volume-method", "#volume-method-hint", "#previous-options", "#volume-options", "#mute-options", "#threshold-row", "#restore-row",
+  for (const id of ["#local-volume-status", "#previous-options", "#volume-options", "#mute-options", "#threshold-row", "#restore-row",
     "#previous-mode", "#restart-threshold", "#volume-step", "#volume-limit", "#volume-limit-label",
     "#restore-mode", "#restore-volume", "#repeat-options", "#repeat-order-row", "#repeat-order", "#repeat-mode"]) {
     fields[id] = {hidden: true, disabled: true, value: "", textContent: ""};
@@ -191,8 +191,8 @@ function online() {
   return openAction("volumeup").ui;
 }
 
-function openAction(kind, context = target, platform) {
-  const ui = inspector(false, false, false, false, platform);
+function openAction(kind, context = target, platform, account = false) {
+  const ui = inspector(false, false, account, false, platform);
   const actionId = "io.github.pedrinhofps.greatspotify." + kind;
   ui.init(JSON.stringify({action: actionId, context}));
   ui.socket.open();
@@ -1522,26 +1522,24 @@ test("Play/Pause mostra cor, fontes e camadas pertinentes e conserva fundo legad
 });
 
 for (const kind of ["volumeup", "volumedown", "mute"]) {
-  test("Windows persiste o método por instância de " + kind, () => {
-    const first = openAction(kind, "primeiro", "Win32");
-    const second = openAction(kind, "segundo", "Win32");
-    for (const instance of [first, second]) instance.settings({});
-    assert.equal(first.ui.field("#volume-method-row").hidden, false);
-    assert.match(first.ui.field("#volume-method-hint").textContent, /Premium/);
-    first.ui.option("#volume-method", "mixer");
+  test("Windows migra o volume de " + kind + " sem conta e sem seletor", () => {
+    const first = openAction(kind, "primeiro", "Win32", true);
+    first.settings({schemaVersion: 2, volumeMethod: "mixer", volumeStep: 7, volumeLimit: 54,
+      restoreMode: "fixed", restoreVolume: 27, extension: "manter"});
+    assert.match(first.ui.field("#local-volume-status").textContent, /indisponível/);
+    assert.ok(first.ui.field("#spotify-connection").hidden);
+    assert.ok(!first.ui.socket.sent.some(p => p.payload?.command === "spotify-connection"));
+    first.ui.option(kind === "mute" ? "#restore-volume" : "#volume-step", 8);
     first.ui.tick(240);
     const [write] = first.ui.writes();
-    assert.equal(write.volumeMethod, "mixer");
-    assert.equal(second.ui.field("#volume-method").value, "internal");
-    const reopened = openAction(kind, "primeiro", "Windows");
-    reopened.settings(write);
-    assert.match(reopened.ui.field("#volume-method-hint").textContent, /mixer/);
-    assert.equal(reopened.ui.field("#volume-method").value, "mixer");
-    assert.ok(openAction(kind).ui.field("#volume-method-row").hidden);
+    assert.equal(write.volumeMethod, undefined);
+    assert.equal(write.extension, "manter");
+    assert.equal(kind === "mute" ? write.restoreMode : write.volumeLimit, kind === "mute" ? "fixed" : 54);
+    assert.ok(openAction(kind).ui.field("#local-volume-status").hidden);
   });
 }
-test("Windows não mostra método na ação Anterior", () => {
-  assert.ok(openAction("previous", target, "Win32").ui.field("#volume-method-row").hidden);
+test("Windows não mostra aviso de volume na ação Anterior", () => {
+  assert.ok(openAction("previous", target, "Win32").ui.field("#local-volume-status").hidden);
 });
 
 test("Wide no Windows identifica a origem local e oferece fontes do pacote e do sistema", () => {

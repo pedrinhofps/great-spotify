@@ -33,8 +33,7 @@ assert not {'gi', 'cairo', 'fcntl', 'dbus', 'winrt'} & (sys.modules.keys() - bef
         self.assertEqual(services.platform("linux").require("media"), "mpris")
         self.assertEqual(services.platform("win32").require("socket"), "websockets")
         self.assertEqual(services.platform("win32").require("media"), "gsmtc")
-        self.assertEqual(services.platform("win32").require("volume"), "core-audio")
-        for name in ("vault", "http"):
+        for name in ("volume", "vault", "http"):
             with self.assertRaises(services.Unavailable):
                 services.platform("win32").require(name)
         with self.assertRaises(services.Unavailable):

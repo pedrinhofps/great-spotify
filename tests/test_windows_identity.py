@@ -91,7 +91,7 @@ class Identity(unittest.IsolatedAsyncioTestCase):
 
     async def test_real_uri_and_timeline_required(self):
         f = self.f
-        device = candidate(f.listing, "PC")[0]
+        device = candidate(f.listing, "PC")
         for field, value in [("id", "b"*22), ("uri", None), ("is_local", True),
                              ("duration_ms", 2000), ("type", "episode"), ("name", "lua")]:
             self.assertFalse(matches(dict(f.state, item=dict(f.item, **{field:value})), f.media, device))
@@ -123,11 +123,10 @@ class Identity(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(live())
         self.f.device["id"] = "another-computer"
         verify()
-        self.assertEqual(results[-1], (None, None, None, "local"))
+        self.assertEqual(results[-1], (None, None, "local"))
         self.assertFalse(live())
         self.assertIsNone(self.link())
         self.assertIsNone(self.link.target(self.f.media.state))
-        self.assertIsNone(self.link.level)
         self.refresh()
         self.assertIsNone(self.link())
         self.assertTrue(self.link.offer)

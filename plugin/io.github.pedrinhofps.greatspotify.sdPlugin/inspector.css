@@ -52,8 +52,6 @@ select, input:not([type="checkbox"]), button {
   font: inherit;
 }
 
-#volume-method-row:not([hidden]) { display: grid; gap: 5px; margin-bottom: 5px; }
-#volume-method-hint { color: var(--muted); }
 select, input[type="number"], input[type="text"] { width: 100%; padding: 5px 7px; }
 input[type="checkbox"] { justify-self: end; width: 17px; height: 17px; margin: 0 3px; }
 input[type="file"] { width: 100%; min-width: 0; font-size: 12px; padding: 3px; }

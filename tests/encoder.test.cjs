@@ -16,7 +16,7 @@ test("Completar volume não altera comandos existentes, passos ou soltura", () =
   const result = {...old, ...volumeAdditions(old)};
   assert.equal(old.left.action, "none");
   assert.equal(result.left.action, "volumedown");
-  assert.equal(result.right.volumeMethod, "mixer");
+  assert.equal(result.right.volumeMethod, undefined);
   assert.equal(result.right.volumeStep, 4);
   assert.equal(result.press.action, "mute");
   assert.equal(result.release.action, "previous");
@@ -38,10 +38,10 @@ test("As quatro escolhas iniciais e as onze opções de movimento", () => {
   }
 });
 
-test("Independência, migração e método explícito", () => {
+test("Independência, migração sem seletor", () => {
   const value = {schemaVersion: 2, volumeStep: 2, volumeLimit: 10, volumeMethod: "mixer"};
   const saved = read(value, "volumedown");
-  assert.equal(saved.left.volumeMethod, "mixer");
+  assert.equal(saved.left.volumeMethod, undefined);
   assert.equal(saved.left.volumeStep, 2);
   assert.equal(saved.right.action, "none");
   assert.equal(read({}, "mute").press.action, "mute");
@@ -49,7 +49,7 @@ test("Independência, migração e método explícito", () => {
   const other = read({encoder: saved}, "volumedown");
   other.left.volumeLimit = 90;
   assert.equal(saved.left.volumeLimit, 10);
-  assert.equal(read({}).right.volumeMethod, "internal");
+  assert.equal(read({}).right.volumeMethod, undefined);
 });
 
 test("Não sobrescrever versão futura, painel ou ação recursiva", () => {

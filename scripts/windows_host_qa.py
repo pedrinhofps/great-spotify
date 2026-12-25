@@ -38,8 +38,6 @@ async def fixture():
     with apartment(), ExitStack() as stack:
         from great_spotify.windows_media import WindowsMedia
         from great_spotify.windows_runtime import WindowsRuntime
-        from great_spotify.windows_methods import VolumeMethods
-        from great_spotify.windows_connect import ConnectVolume
         from great_spotify.windows_web import WindowsWeb
         from great_spotify.windows_http import SpotifyHttp
         from great_spotify.windows_oauth import Authorization
@@ -55,7 +53,7 @@ async def fixture():
         class Api(Server):
             def route(self, verb, path, query, body, headers):
                 result = super().route(verb, path, query, body, headers)
-                log("http", route=verb+" "+path.split("?")[0][:26], volume=self.device["volume_percent"])
+                log("http", route=verb+" "+path.split("?")[0][:26])
                 return result
 
         class Player(Fixture):
@@ -106,12 +104,10 @@ async def fixture():
                               authorize=lambda *a: Authorization(*a, browser=urls.append))
 
         web = await login(service, server, urls, {})
-        volume = VolumeMethods(None, lambda: ConnectVolume(web.api, media, web.identity, temp))
         try:
-            yield Host(media, load_manifest(), None, volume=volume, web=web,
+            yield Host(media, load_manifest(), None, web=web,
                        visual=VisualEngine(AssetStore.local()))
         finally:
-            volume.close()
             await web.aclose()
             sock.close()
             await sock.wait_closed()

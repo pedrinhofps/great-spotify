@@ -16,7 +16,6 @@ from great_spotify.render import VisualEngine
 from great_spotify.runtime import load_manifest
 from great_spotify.visual_assets import AssetStore, png_bytes
 from great_spotify.windows_media import WindowsMedia
-from great_spotify.windows_methods import VolumeMethods
 from great_spotify.windows_runtime import WindowsRuntime
 from scripts.windows_display_lab import dock, event, placement, until
 from test_windows_media import Native, Session, WALL, settle, timeline
@@ -41,6 +40,7 @@ class Level:
 
     def subscribe_volume(self, notify):
         self.notify = notify
+        return lambda: None
 
     def start(self):
         self.notify()
@@ -62,7 +62,7 @@ class Display(unittest.IsolatedAsyncioTestCase):
         self.spotify.props.Thumbnail = picture()
         self.native = Native(self.spotify)
         self.media = WindowsMedia(self.native, clock=lambda: self.now, wall=WALL.timestamp)
-        self.volume = VolumeMethods(lambda: Level(.74), lambda: Level(.32))
+        self.volume = Level(.32)
         self.engine = VisualEngine(AssetStore(Path(self.temp.name) / "assets"))
         self.runtime = WindowsRuntime(self.media, load_manifest(), None, visual=self.engine, volume=self.volume)
         self.art = self.runtime.artwork
@@ -305,7 +305,7 @@ class Display(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.media.state.track.duration_us)
         self.assertFalse(self.native.covers)
 
-    async def test_all_actions_methods_and_modes(self):
+    async def test_all_actions_and_modes(self):
         names = [a["UUID"].split(".")[-1] for a in load_manifest()["Actions"]]
         for i, name in enumerate(names, 1):
             self.send(placement(name, name, i, volumeMethod="mixer" if name == "volumedown" else "internal",
@@ -313,10 +313,10 @@ class Display(unittest.IsolatedAsyncioTestCase):
         await until(lambda: self.art.current())
         self.assertEqual(sum(bool(self.images(name)) for name in names), 11)
         before = {key: self.images(key) for key in names}
-        self.volume.provider("internal").set(.42, True)
+        self.volume.set(.42, True)
         self.assertNotEqual(before["volumeup"], self.images("volumeup"))
         self.assertNotEqual(before["mute"], self.images("mute"))
-        self.assertEqual(before["volumedown"], self.images("volumedown"))
+        self.assertNotEqual(before["volumedown"], self.images("volumedown"))
         self.spotify.info.IsShuffleActive = True
         for step in (1, 2, 0):
             self.spotify.info.AutoRepeatMode = step

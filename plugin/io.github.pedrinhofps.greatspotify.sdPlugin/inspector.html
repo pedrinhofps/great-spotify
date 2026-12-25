@@ -170,16 +170,9 @@
             <input id="restart-threshold" type="number" min="0" max="3600" step="1" required disabled>
           </label>
         </div>
-        <div id="volume-method-row" hidden>
-          <label for="volume-method">Método de controle de volume</label>
-          <select id="volume-method" aria-describedby="volume-method-hint" disabled>
-            <option value="internal">Spotify — Volume interno</option>
-            <option value="mixer">Windows — Mixer individual</option>
-          </select>
-          <small id="volume-method-hint"></small>
-        </div>
+        <p id="local-volume-status" class="hint" hidden></p>
         <div id="volume-options" class="action-options" hidden>
-          <label>Passo de volume (pontos percentuais)
+          <label>Passo de volume (%)
             <input id="volume-step" type="number" min="1" max="100" step="1" required disabled>
           </label>
           <label><span id="volume-limit-label">Limite de volume (%)</span>

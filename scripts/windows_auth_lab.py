@@ -79,9 +79,7 @@ class Server:
             self.likes = verb == "PUT"
             return None
         require(verb == "PUT" and query["device_id"] == ["lab"])
-        if path == "/v1/me/player/volume":
-            self.device["volume_percent"] = int(query["volume_percent"][0])
-        elif path == "/v1/me/player/play":
+        if path == "/v1/me/player/play":
             require(json.loads(body) == {"context_uri": LIST, "offset": {"position": 0}})
             self.player.update(progress_ms=0, is_playing=True, timestamp=2)
         else:
@@ -160,12 +158,10 @@ async def login(service, server, urls, report):
     return web
 
 
-async def exercise(ws, runtime, server, simple, report, long):
+async def exercise(ws, runtime, server, report, long):
     from windows_display_lab import event, placement, dock, until
     from windows_metrics import resources
-    from great_spotify.windows_audio import read
     web = runtime.web
-    mixer = read(simple)
     frames, status, pages = {}, {}, []
 
     async def send(message):
@@ -223,11 +219,12 @@ async def exercise(ws, runtime, server, simple, report, long):
         await until(lambda: pages)
         require(pages[0]["results"][0]["uri"] == LIST)
         report["list_ms"] = elapsed(start)
-        start = clock()
-        await click("volumeup")
-        await until(lambda: runtime.volume.provider("internal").percent == 23)
-        require(read(simple) == mixer)
-        report["plus3_ms"] = elapsed(start)
+        before = dict(server.requests)
+        for key in ("volumeup", "volumedown", "mute"):
+            await click(key)
+        await asyncio.sleep(.15)
+        require(not runtime.volume.available and before == dict(server.requests))
+        report["volume_http"] = 0
         for liked in (True, False):
             start = clock()
             await click("like")
@@ -285,8 +282,6 @@ async def measure(root, stack, long):
     from great_spotify.windows_media import WindowsMedia
     from great_spotify.windows_native import WinRT
     from great_spotify.windows_runtime import WindowsRuntime
-    from great_spotify.windows_methods import VolumeMethods
-    from great_spotify.windows_connect import ConnectVolume
     from great_spotify.windows_web import WindowsWeb
     from great_spotify.windows_http import SpotifyHttp
     from great_spotify.windows_oauth import Authorization
@@ -297,10 +292,8 @@ async def measure(root, stack, long):
     from great_spotify.visual_assets import AssetStore, png_bytes
     from windows_display_lab import until
     from windows_synthetic import Fixture, OnlyFixture
-    from windows_audio_lab import silent
 
     report = {}
-    _, simple = stack.enter_context(silent())
     native = WinRT()
     manager = await native.connect()
     old = list(manager.GetSessions())
@@ -329,17 +322,13 @@ async def measure(root, stack, long):
 
     web = await login(service, server, urls, report)
     try:
-        def reject_mixer():
-            raise RuntimeError("Método não selecionado.")
-
-        volume = VolumeMethods(reject_mixer, lambda: ConnectVolume(web.api, media, web.identity, root))
-        runtime = WindowsRuntime(media, load_manifest(), None, volume=volume, web=web,
+        runtime = WindowsRuntime(media, load_manifest(), None, web=web,
                                  visual=VisualEngine(AssetStore(root / "assets")))
         done = asyncio.get_running_loop().create_future()
 
         async def host(ws):
             try:
-                await exercise(ws, runtime, server, simple, report, long)
+                await exercise(ws, runtime, server, report, long)
                 done.set_result(True)
             except Exception as error:
                 done.set_exception(error)
@@ -351,7 +340,6 @@ async def measure(root, stack, long):
         web.session.disconnect()
         await until(lambda: not web.session.busy)
         require(not web.store.secret.exists())
-        volume.close()
     finally:
         await web.aclose()
         sock.close()

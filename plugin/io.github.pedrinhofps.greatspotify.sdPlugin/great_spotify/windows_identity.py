@@ -1,5 +1,6 @@
 """Vínculo Connect confirmado pelo usuário, com evidência efêmera por sessão GSMTC."""
 import asyncio
+from dataclasses import dataclass
 from hashlib import sha256
 import secrets
 import socket
@@ -8,13 +9,24 @@ import time
 from gi.repository import Gio
 
 from . import storage
-from .mpris_state import Playback, SPOTIFY
+from .mpris_state import Playback, SPOTIFY, Track
 from .spotify_playlists import READ_PLAYER, parse_device, parse_state
-from .windows_connect import LocalBinding
 
 POLL = 15
 VALID = 22
 WRITE_WINDOW = 3
+
+
+@dataclass(frozen=True)
+class LocalBinding:
+    """Evidência autenticada da 8F, jamais construída com ajustes do host."""
+    account: str
+    generation: int
+    owner: str
+    media_generation: int
+    device: tuple[str, str, str]
+    track: str
+    local_track: Track
 
 
 def candidate(listing, hostname):
@@ -30,7 +42,7 @@ def candidate(listing, hostname):
         return None
     index = local[0]
     if devices[index].local_candidate:
-        return devices[index], rows[index].get("volume_percent")
+        return devices[index]
 
 
 def matches(raw, media, device, *, offset=False):
@@ -72,7 +84,7 @@ class LocalIdentity:
         self.hostname = hostname or socket.gethostname()
         self.clock = clock
         self.key = self.binding = self.offer = self.pending = self.timer = None
-        self.state = self.level = None
+        self.state = None
         self.expires = 0
         self.ticket = ""
         self.error = ""
@@ -162,7 +174,7 @@ class LocalIdentity:
             self.pending.cancel()
         if self.timer:
             self.timer.cancel()
-        self.pending = self.timer = self.binding = self.offer = self.state = self.level = None
+        self.pending = self.timer = self.binding = self.offer = self.state = None
         self.error = self.ticket = ""
         if source:
             self.timer = asyncio.get_running_loop().call_later(.15, self._refresh)
@@ -175,7 +187,7 @@ class LocalIdentity:
             return
         cancel = self.pending = Gio.Cancellable()
 
-        def received(binding, state, level, error):
+        def received(binding, state, error):
             if self.pending is not cancel:
                 return
             self.pending = None
@@ -190,7 +202,7 @@ class LocalIdentity:
                 else:
                     self.offer = binding
                     self.ticket = secrets.token_hex(16)
-            self.state, self.level = state, level
+            self.state = state
             self.timer = asyncio.get_running_loop().call_later(POLL if binding else 30, self._refresh)
             self._notify()
 
@@ -206,14 +218,14 @@ class LocalIdentity:
                     and not cancel.is_cancelled() and self.clock() - started < (WRITE_WINDOW if writing else 7))
 
         def fail(error):
-            done(None, None, None, error or "local")
+            done(None, None, error or "local")
 
         def listed(result):
             match = candidate(result.data, self.hostname)
             if not valid() or not match:
                 fail(result.error)
                 return
-            device, volume = match
+            device = match
 
             def observed(reply, previous=None):
                 if not valid() or not (state := matches(reply.data, self.media, device, offset=True)):
@@ -252,9 +264,7 @@ class LocalIdentity:
                 elif previous is not None:
                     fail("local")
                     return
-                level = volume if (device.volume and type(volume) is int and 0 <= volume <= 100
-                                   and state.volume == volume) else None
-                done(binding, state, level, "")
+                done(binding, state, "")
 
             self.api.request("GET", "/me/player", observed, scopes=READ_PLAYER, cancel=cancel, group=group)
 
@@ -268,43 +278,21 @@ class LocalIdentity:
             return bool(binding and binding == self() and self.revision == revision
                         and not cancel.is_cancelled() and self.clock() < deadline)
 
-        def received(current, state, level, error):
+        def received(current, state, error):
             if current != binding or not live():
                 # Uma troca no Connect pode não gerar evento GSMTC. Derrubar também
                 # as guardas dos outros consumidores que ainda aguardam o envio.
                 if live() and current != binding and error in ("", "local", "not_found"):
                     self.sync(self.demand, force=True)
-                done(None, None, None, error or "local")
+                done(None, None, error or "local")
             else:
                 self.expires = self.clock() + VALID
-                done(live, state, level, "")
+                done(live, state, "")
 
         if live():
             self._probe(cancel, received, writing=True)
         else:
-            done(None, None, None, "local")
-
-    def confirmed_state(self, raw, device):
-        binding = self()
-        if not binding:
-            return None
-        state = matches(raw, self.media, device, offset=True)
-        if state:
-            drift = raw["item"]["duration_ms"] - binding.local_track.duration_us // 1000
-            if abs(drift) <= 1000 or self.alignment == (binding, drift):
-                return state
-
-    def defer_poll(self):
-        if self.followup:
-            self.followup.cancel()
-            self.followup = None
-        if self.pending:
-            self.pending.cancel()
-            self.pending = None
-        if self.timer:
-            self.timer.cancel()
-        delay = min(POLL, max(.1, self.expires - self.clock() - 4))
-        self.timer = asyncio.get_running_loop().call_later(delay, self._refresh)
+            done(None, None, "local")
 
     def close(self):
         self.listeners.clear()
