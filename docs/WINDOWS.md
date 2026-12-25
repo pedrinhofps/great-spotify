@@ -2,6 +2,18 @@
 
 A distribuição 1.0.1 continua exclusiva do Linux. A 8G.1 introduz um ZIP de desenvolvimento Windows x64, sem publicação ou homologação física. A prova GreatSpotifyProbe continua separada.
 
+## Encoder do Spotify · 8G.2
+
+O ZIP Windows 1.1.0-dev.8g2.5 adiciona o UUID io.github.pedrinhofps.greatspotify.encoder aos 11 existentes. No Taurilanzi 2026.1223.2019, o catálogo sinaliza compatibilidade apenas com os dials do D200X. O item pode aparecer desabilitado em outras superfícies. O pacote Linux mantém 11 ações.
+
+1. Atribua Encoder do Spotify uma vez ao dial. No inspector, abra Girar à esquerda, Girar à direita, Apertar ou Soltar. As escolhas iniciais são diminuir 10 pontos, aumentar 10 pontos, reproduzir/pausar e nenhuma ação. A Wide é exclusiva de tela.
+2. A configuração é salva por instância. Restaurar movimento só altera a seção aberta. Restaurar encoder aplica os quatro padrões. Nas ações antigas atribuídas a dials, o comportamento anterior prevalece até edição explícita. O mapa encoder versão 1 guarda left, right, press e release com action e opções próprias. O editor mantém as extensões da raiz e usa a revisão do host.
+3. Para volume interno, abra Conta Spotify e confirme este computador. A escolha do mixer é individual por movimento. A memória do mudo pertence ao destino e ao método. A lista da conta e o link ou URI usam o seletor existente. A reprodução começa no item zero, com verificação do destino. Curtir por giro exige habilitação adicional. Os giros seguintes para a mesma faixa são ignorados enquanto ela for o último alvo de giro da sessão. A proteção é compartilhada pelos dials. As bordas continuam independentes.
+4. O shim da versão testada informa Keypad no objeto inicial. O inspector Windows consulta também o parâmetro controller da página. O runtime exige contexto ativo, controlador Encoder, dispositivo e coluna correspondentes. Pressão duplicada e soltura avulsa são descartadas. A alteração das ações das bordas desarma a pressão. Não há gestos por tempo. Uma mensagem de giro representa até 256 passos. O host virtual testado decompõe as rajadas em ±1.
+5. PlaybackControls compacta passos contíguos da mesma rota. A janela inicial de volume interno é 15 ms. A cadência mínima entre inícios na sequência continua em 200 ms. Passos recebidos durante as verificações podem entrar antes do cálculo do PUT. Passos posteriores aguardam a confirmação. Aplicar os limites em ordem e separar mudo, destino e método. Fila de até 256 intenções pendentes. Mudança externa detectada invalida a escrita antiga. Uma requisição já enviada não pode ser recolhida.
+
+Para reproduzir os testes use as tarefas test, plugin, plugin-smoke e plugin-qa descritas abaixo em pastas novas. Execute também `node --test tests/inspector.test.cjs tests/encoder.test.cjs`. O teste do ZIP confere o PE, duas cópias do manifesto com 12 ações, 11 imagens e nenhuma para o dial. A prova real é restrita a laboratório com dados descartáveis e hardware desativado. Não atualizar por sobreposição em uso. Reservar à 8H a estratégia de atualização, restauração e preservação dos dados. Não há homologação pessoal ou física.
+
 ## Taurilanzi 2026.1223.2019 · 8G.1
 
 Depois de [preparar o ambiente](#reprodução), executar na raiz do produto com um diretório novo para cada build.
