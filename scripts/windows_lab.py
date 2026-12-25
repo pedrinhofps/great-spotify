@@ -90,7 +90,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("task", choices=["prepare", "test", "build", "probe", "synthetic", "audio", "bursts",
                                         "read-media", "integrated", "display", "visual-bench", "auth",
-                                        "auth-long", "auth-probe", "auth-probe-long"])
+                                        "plugin", "plugin-qa", "auth-long", "auth-probe", "auth-probe-long"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--cache", type=Path)
     args = parser.parse_args()
@@ -135,6 +135,9 @@ def main():
             out = Path(temp) / "frames"
             run(python, ROOT / "scripts/windows_frames.py", out, "--integrated" if args.task == "display" else "--" + args.task)
             print((out / "results.json").read_text("utf8"))
+    elif args.task in ("plugin", "plugin-qa"):
+        from windows_package import build
+        build(base, BUNDLE, python, run, args.task == "plugin-qa")
     elif args.task == "build":
         entry = ROOT / "scripts/windows_frames.py"
         run(python, entry, base / "reference")

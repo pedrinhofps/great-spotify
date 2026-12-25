@@ -136,7 +136,8 @@ class OnlyFixture(WinRT):
 
     async def command(self, session, method, *args):
         target = self.session
-        if (session is not self or target.SourceAppUserModelId.casefold() != "python.exe"
+        if (session is not self or target.SourceAppUserModelId.casefold() not in (
+                "python.exe", "greatspotifyqa.exe")
                 or self.identity(target) != self.key
                 or (await self.metadata(target)).Title != self.fixture.marker + str(self.fixture.index)):
             raise RuntimeError("Destino sintético perdido.")
