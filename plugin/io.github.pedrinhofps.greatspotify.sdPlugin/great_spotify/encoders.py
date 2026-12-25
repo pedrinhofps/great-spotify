@@ -67,13 +67,22 @@ def experimental_manifest(manifest):
     for action in result["Actions"]:
         if not action["UUID"].endswith(".widekey") and "Encoder" not in action["Controllers"]:
             action["Controllers"].append("Encoder")
+    if not any(a["UUID"].endswith(".encoder") for a in result["Actions"]):
+        result["Actions"].append(dict(
+            UUID=result["UUID"] + ".encoder", Name="Encoder do Spotify",
+            Tooltip="Configure cada giro, a pressão e a soltura do encoder.",
+            Controllers=["Encoder"], SupportedInMultiActions=False,
+            PropertyInspectorPath="inspector.html", Icon="catalog/encoder",
+            States=[dict(Image="icon", ShowTitle=False)],
+        ))
     return result
 
 
 class Routes:
     """Quatro escolhas independentes por contexto, fornecidas pelo adaptador."""
     def __init__(self, manifest, dispatch):
-        self.allowed = {a["UUID"] for a in manifest["Actions"] if "Encoder" in a["Controllers"]}
+        self.allowed = {a["UUID"] for a in manifest["Actions"] if "Encoder" in a["Controllers"]
+                        and not a["UUID"].endswith(".encoder")}
         self.dispatch = dispatch
         self.bindings = {}
 

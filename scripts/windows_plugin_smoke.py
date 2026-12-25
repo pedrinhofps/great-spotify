@@ -40,7 +40,10 @@ async def exercise(directory, root):
     pe, = struct.unpack_from("<I", binary, 60)
     assert binary[pe:pe+6] == b"PE\x00\x00\x64\x86" and struct.unpack_from("<H", binary, pe+92) == (2,)
     expected = {a["UUID"].split(".")[-1] for a in manifest["Actions"]}
-    assert len(expected) == 11
+    assert len(expected) == 12
+    expected.remove("encoder")
+    assert manifest["Actions"][-1]["Controllers"] == ["Encoder"]
+    assert (bundle/"catalog/encoder.svg").is_file()
     rounds = []
 
     async def host(ws):
@@ -49,7 +52,7 @@ async def exercise(directory, root):
         for i, name in enumerate(sorted(expected), 1):
             await ws.send(json.dumps(placement(name, name, i, DEVICE)))
         await ws.send(json.dumps(placement("next", "origin", 0, DEVICE)))
-        dial = placement("mute", "dial", 1, DEVICE)
+        dial = placement("encoder", "dial", 1, DEVICE)
         dial["payload"]["controller"] = "Encoder"
         await ws.send(json.dumps(dial))
         await ws.send(json.dumps(dock(DEVICE, "Minha mesa")))

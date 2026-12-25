@@ -10,7 +10,7 @@ from package import PACKAGE_FILES
 def build(base, bundle, python, run, qa):
     scripts = Path(__file__).resolve().parent
     name = "GreatSpotifyQA" if qa else "GreatSpotify"
-    version = "1.1.0-dev.8g1." + ("5" if qa else "7")
+    version = "1.1.0-dev.8g2." + ("1" if qa else "2")
     dest = base / name
     dest.mkdir()
     manifest = json.loads((bundle / "manifest.json").read_text("utf8"))
@@ -18,11 +18,13 @@ def build(base, bundle, python, run, qa):
     manifest.update(Version=version, OS=[{"Platform": "windows"}],
                     CodePathWin=name+".exe", CodePath=name+".exe",
                     Description="Controles do Spotify e mídia local na Wide Key.")
+    import sys
+    sys.path.insert(0, str(bundle))
+    from great_spotify.encoders import experimental_manifest
+    manifest = experimental_manifest(manifest)
     for action in manifest["Actions"]:
         if action["UUID"].endswith(".widekey"):
             action["Tooltip"] = "Exibe a mídia do player selecionado no Windows."
-        else:
-            action["Controllers"].append("Encoder")
     data = dest / "manifest.json"
     data.write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n", encoding="utf8", newline="\n")
     flags = []
@@ -42,6 +44,7 @@ def build(base, bundle, python, run, qa):
         def add(file, relative):
             z.write(file, bundle.name + "/" + relative)
         add(data, "manifest.json")
+        add(bundle / "catalog/encoder.svg", "catalog/encoder.svg")
         for item in PACKAGE_FILES:
             if not item.startswith(("great_spotify/", "assets/")) and item not in ("run-plugin", "manifest.json"):
                 add(bundle / item, item)
