@@ -10,7 +10,7 @@ Uma WindowsWeb por processo mantém a sessão, o Client ID e a renovação compa
 
 ## Volume local
 
-A implementação Windows não tem backend de escrita verificado. As três ações e seus movimentos ficam indisponíveis, sem HTTP, Core Audio, teclas ou foco. O editor descarta volumeMethod na próxima gravação, mantendo opções e aparência. O vínculo Connect permanece restrito às ações de conta. O Linux mantém MPRIS.
+O pacote final inclui a prova experimental solicitada para as teclas e dials. WindowsRuntime usa LocalVolume com um trabalhador MTA e UI Automation. A janela deve ser única, com processo na localização tradicional ou família Store esperada e um único slider de volume habilitado com RangeValue gravável de 0 a 1. Revalida janela, PID, criação e leitura antes da escrita. Consolida giros, tenta um SetValue por lote e exige duas releituras consecutivas. O LCD usa apenas a leitura. Falha descarta giros antigos. O inspector avisa quando não há barra ou a alteração não foi confirmada. Sincronização externa a cada 1,25 s com demanda. Memória local separada. Sem HTTP, Core Audio, foco ou teclado. O usuário precisa confirmar o destino local no Spotify antes de testar. A UIA não comprova o destino Connect.
 
 No cliente 1.3.14.3042 a leitura anterior em segundo plano indicava 20% e SmallChange de 0,1. O pedido de 19% não foi confirmado. Com o cliente minimizado, UI Automation e MSAA não forneceram uma barra de volume identificável com leitura numérica. O incremento anunciado não comprova precisão de escrita. A simulação de um provedor WPF e os dublês de slider não validam o Desktop.
 
