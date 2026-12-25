@@ -1,0 +1,85 @@
+"""Exercita o ZIP Windows nativo com um servidor descartável, sem descobrir mídia."""
+import asyncio
+import base64
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import struct
+import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from websockets.asyncio.server import serve
+
+from great_spotify.windows_native import apartment
+
+UUID = "io.github.pedrinhofps.greatspotify"
+DEVICE = "00000000-0000-4000-8000-00000000d200"
+
+
+async def exercise(directory, root):
+    from windows_display_lab import dock, placement
+
+    path, = directory.glob("*.zip")
+    digest = sha256(path.read_bytes()).hexdigest()
+    if digest != path.with_suffix(".zip.sha256").read_text("ascii").split()[0]:
+        raise ValueError("Checksum incorreto.")
+    with ZipFile(path) as archive:
+        if archive.testzip() or any(not name.startswith(UUID+".sdPlugin/") or ".." in Path(name).parts
+                                    for name in archive.namelist()):
+            raise ValueError("Pacote inválido.")
+        archive.extractall(root)
+    bundle = root / (UUID+".sdPlugin")
+    manifest = json.loads((bundle/"manifest.json").read_text("utf8"))
+    assert manifest["CodePathWin"] == "GreatSpotify.exe" and manifest["UUID"] == UUID
+    exe = bundle / manifest["CodePathWin"]
+    binary = exe.read_bytes()
+    pe, = struct.unpack_from("<I", binary, 60)
+    assert binary[pe:pe+6] == b"PE\x00\x00\x64\x86" and struct.unpack_from("<H", binary, pe+92) == (2,)
+    expected = {a["UUID"].split(".")[-1] for a in manifest["Actions"]}
+    assert len(expected) == 11
+    rounds = []
+
+    async def host(ws):
+        assert json.loads(await ws.recv()) == dict(event="registerPlugin", uuid=UUID)
+        images = {}
+        for i, name in enumerate(sorted(expected), 1):
+            await ws.send(json.dumps(placement(name, name, i, DEVICE)))
+        await ws.send(json.dumps(placement("next", "origin", 0, DEVICE)))
+        dial = placement("mute", "dial", 1, DEVICE)
+        dial["payload"]["controller"] = "Encoder"
+        await ws.send(json.dumps(dial))
+        await ws.send(json.dumps(dock(DEVICE, "Minha mesa")))
+        while set(images) != expected:
+            packet = json.loads(await asyncio.wait_for(ws.recv(), 5))
+            assert packet["event"] == "setImage" and packet["context"] in expected
+            name = packet["context"]
+            png = base64.b64decode(packet["payload"]["image"].split(",")[1], validate=True)
+            assert struct.unpack(">II", png[16:24]) == (452 if name == "widekey" else 196, 196)
+            images[name] = sha256(png).hexdigest()
+        rounds.append(images)
+        await ws.close(code=1011 if len(rounds) == 1 else 1000)
+
+    env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive")}
+    env.update(PATH=str(Path(env["SystemRoot"])/"System32"), TAURILANZI_NO_DOCK="1",
+               GREAT_SPOTIFY_OFFLINE="1", TEMP=str(root), TMP=str(root),
+               APPDATA=str(root), LOCALAPPDATA=str(root), USERPROFILE=str(root))
+    async with serve(host, "127.0.0.1", 0, compression=None) as server:
+        process = await asyncio.create_subprocess_exec(
+            exe, "-port", str(server.sockets[0].getsockname()[1]), "-pluginUUID", UUID,
+            "-registerEvent", "registerPlugin", "-info", "{}", cwd=bundle, env=env)
+        try:
+            result = await asyncio.wait_for(process.wait(), 20)
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
+    assert result == 0 and len(rounds) == 2 and rounds[0] == rounds[1]
+    print("11 PNGs idênticos após reconexão, saída normal. SHA-256", digest)
+
+
+if __name__ == "__main__":
+    base = Path(sys.argv[1])
+    with apartment(), TemporaryDirectory(prefix="Plugin São Paulo 音 ", dir=base) as folder:
+        asyncio.run(exercise(base / "GreatSpotify", Path(folder)))
