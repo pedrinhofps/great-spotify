@@ -270,6 +270,10 @@ class LocalIdentity:
 
         def received(current, state, level, error):
             if current != binding or not live():
+                # Uma troca no Connect pode não gerar evento GSMTC. Derrubar também
+                # as guardas dos outros consumidores que ainda aguardam o envio.
+                if live() and current != binding and error in ("", "local", "not_found"):
+                    self.sync(self.demand, force=True)
                 done(None, None, None, error or "local")
             else:
                 self.expires = self.clock() + VALID

@@ -498,7 +498,9 @@ class SpotifyPlaylists:
             return "auto" if options.device_mode == "auto" else "destination"
         if self.operation and self.working_context == context:
             return "working"
-        if self.state_error:
+        # No Windows a leitura periódica pertence ao vínculo compartilhado.
+        # Um erro de reconciliação passado não invalida uma leitura nova dele.
+        if self.state_error and not self.identity:
             return self.state_error
         state = self.identity.state if self.identity else self.state
         if state is None or state.device is None:

@@ -8,7 +8,9 @@ import unittest
 
 from gi.repository import Gio
 from great_spotify.mpris_state import MediaState, Playback, SPOTIFY, Track
+from great_spotify.playlist_options import PlaylistOptions
 from great_spotify.spotify_models import HttpResult
+from great_spotify.spotify_playlists import PLAY, SpotifyPlaylists
 from great_spotify.windows_identity import LocalIdentity, READ_PLAYER, candidate, matches
 
 
@@ -107,6 +109,42 @@ class Identity(unittest.IsolatedAsyncioTestCase):
         self.f.flush()
         self.assertFalse(results[0][0])
         self.assertFalse(self.link())
+
+    async def test_connect_switch_invalidates_other_dispatches_without_gsmtc_event(self):
+        self.bind()
+        results = []
+
+        def verify():
+            self.link.verify(self.link(), Gio.Cancellable(), lambda *args: results.append(args))
+            self.f.flush()
+
+        verify()
+        live = results[0][0]
+        self.assertTrue(live())
+        self.f.device["id"] = "another-computer"
+        verify()
+        self.assertEqual(results[-1], (None, None, None, "local"))
+        self.assertFalse(live())
+        self.assertIsNone(self.link())
+        self.assertIsNone(self.link.target(self.f.media.state))
+        self.assertIsNone(self.link.level)
+        self.refresh()
+        self.assertIsNone(self.link())
+        self.assertTrue(self.link.offer)
+
+    async def test_playlist_recovers_from_read_error_on_shared_update(self):
+        options = PlaylistOptions(uri="spotify:playlist:" + "p"*22)
+        self.f.session.tokens.scopes = PLAY
+        self.f.state["context"] = {"uri": options.uri}
+        playlists = SpotifyPlaylists(self.f, self.f.session, None)
+        playlists.identity = self.link
+        playlists.state_error = "network"
+        self.assertEqual(playlists.status("panel", options), "local")
+        self.bind()
+        self.assertEqual(playlists.status("panel", options), "active")
+        self.f.state["context"] = None
+        self.refresh()
+        self.assertEqual(playlists.status("panel", options), "inactive")
 
     async def test_duration_exception_needs_two_advancing_clocks(self):
         f = self.f
