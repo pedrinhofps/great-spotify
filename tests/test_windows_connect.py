@@ -296,6 +296,42 @@ class Connect(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await asyncio.gather(*results), [R.CONFIRMED]*60)
         self.assertEqual([v for _, v in self.server.writes], [41, 80])
 
+    async def test_dial_extends_only_before_put(self):
+        action = ACTION_PREFIX + "volumeup"
+        settings = read_settings(dict(schemaVersion=2, volumeStep=2), action)
+
+        def rotate(n):
+            result = asyncio.get_running_loop().create_future()
+            self.queue.submit(action, settings, result.set_result, ticks=n)
+            return result
+
+        gate = self.server.pause = asyncio.Event()
+        first = rotate(1)
+        async with asyncio.timeout(2):
+            while self.server.pause:
+                await asyncio.sleep(.005)
+        during_read = rotate(9)
+        gate.set()
+        self.assertEqual(await asyncio.gather(first, during_read), [R.CONFIRMED]*2)
+        self.assertEqual([level for _, level in self.server.writes], [60])
+        original = self.volume._read
+        confirming = asyncio.Event()
+        resume = asyncio.Event()
+
+        async def delay_confirmation(*args):
+            if self.volume.desired is not None:
+                confirming.set()
+                await resume.wait()
+            return await original(*args)
+
+        self.volume._read = delay_confirmation
+        second = rotate(2)
+        await asyncio.wait_for(confirming.wait(), 2)
+        pending = rotate(3)
+        resume.set()
+        self.assertEqual(await asyncio.gather(second, pending), [R.CONFIRMED]*2)
+        self.assertEqual([level for _, level in self.server.writes], [60, 64, 70])
+
     async def test_close_during_read(self):
         gate = self.server.pause = asyncio.Event()
         result = self.press()
