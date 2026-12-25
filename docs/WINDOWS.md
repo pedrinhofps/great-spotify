@@ -1,4 +1,12 @@
-# Laboratório Windows x64
+# Windows x64 · Preview 1
+
+[Instalação manual, ajustes e recuperação](INSTALACAO-WINDOWS.md). Na 1.1.0-preview.1 o Taurilanzi exibe 11 ações. Use Press no dial do D200X, escolha uma ação quadrada e configure os quatro movimentos no inspector. O UUID experimental continua registrado com VisibleInActionsList=false para preservar as atribuições. A Wide permanece exclusiva de tela.
+
+Prepare um laboratório novo conforme Reprodução. Execute as tarefas plugin e plugin-smoke. A entrada GreatSpotify.exe usa os serviços nativos, inclusive a descoberta GSMTC. O teste do ZIP cria um perfil temporário, não envia comandos e compara os destinos e as dimensões dos quadros nas duas conexões. O conteúdo pode variar com a mídia. O hook de Gio inclui apenas o módulo OpenSSL. O cliente Web usa ssl do Python. A tarefa plugin-qa continua separada da entrega.
+
+## Histórico de laboratório
+
+Os procedimentos antigos de modo offline e a ação exclusiva de encoder descritos abaixo são específicos das versões experimentais.
 
 A distribuição 1.0.1 continua exclusiva do Linux. A 8G.1 introduz um ZIP de desenvolvimento Windows x64, sem publicação ou homologação física. A prova GreatSpotifyProbe continua separada.
 
