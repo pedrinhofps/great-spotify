@@ -33,6 +33,8 @@ async def exercise(directory, root):
     bundle = root / (UUID+".sdPlugin")
     manifest = json.loads((bundle/"manifest.json").read_text("utf8"))
     assert manifest["CodePathWin"] == "GreatSpotify.exe" and manifest["UUID"] == UUID
+    assert "MPRIS" not in json.dumps(manifest)
+    assert (bundle/"manifest.json").read_bytes() == (bundle/"_internal/manifest.json").read_bytes()
     exe = bundle / manifest["CodePathWin"]
     binary = exe.read_bytes()
     pe, = struct.unpack_from("<I", binary, 60)

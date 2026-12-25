@@ -10,7 +10,7 @@ from package import PACKAGE_FILES
 def build(base, bundle, python, run, qa):
     scripts = Path(__file__).resolve().parent
     name = "GreatSpotifyQA" if qa else "GreatSpotify"
-    version = "1.1.0-dev.8g1." + ("5" if qa else "6")
+    version = "1.1.0-dev.8g1." + ("5" if qa else "7")
     dest = base / name
     dest.mkdir()
     manifest = json.loads((bundle / "manifest.json").read_text("utf8"))
@@ -19,7 +19,9 @@ def build(base, bundle, python, run, qa):
                     CodePathWin=name+".exe", CodePath=name+".exe",
                     Description="Controles do Spotify e mídia local na Wide Key.")
     for action in manifest["Actions"]:
-        if not action["UUID"].endswith(".widekey"):
+        if action["UUID"].endswith(".widekey"):
+            action["Tooltip"] = "Exibe a mídia do player selecionado no Windows."
+        else:
             action["Controllers"].append("Encoder")
     data = dest / "manifest.json"
     data.write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n", encoding="utf8", newline="\n")
