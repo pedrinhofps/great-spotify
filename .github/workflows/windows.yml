@@ -26,3 +26,7 @@ jobs:
         run: python scripts/windows_lab.py build "$env:RUNNER_TEMP/gs"
       - name: Conferir imagens com PATH mínimo
         run: python scripts/windows_lab.py probe "$env:RUNNER_TEMP/gs"
+      - name: Montar o sdPlugin nativo sem publicar
+        run: python scripts/windows_lab.py plugin "$env:RUNNER_TEMP/gs"
+      - name: Conferir o ZIP com reconexão e perfil descartável
+        run: python scripts/windows_lab.py plugin-smoke "$env:RUNNER_TEMP/gs"
