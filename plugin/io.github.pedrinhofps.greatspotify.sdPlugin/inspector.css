@@ -202,4 +202,3 @@ output:empty { display: none; }
 @media (max-width: 380px) {
   .dial-fields .setting-row { grid-template-columns: 1fr; }
 }
-
