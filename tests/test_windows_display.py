@@ -212,6 +212,27 @@ class Display(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.engine._frames.cache_info().currsize)
         self.assertIsNone(self.media._target.cover)
 
+    async def test_registered_windows_grid_uses_device_uuid_not_label(self):
+        for n, label in enumerate(("Mesa", "Ulanzi D200 (2)"), 1):
+            device = f"33333333-0000-4000-a000-{n:012d}"
+            name = f"key{n}"
+            self.send(placement("next", name, device=device))
+            self.send(placement("next", name+"zero", 0, device))
+            self.send(placement("next", name+"physical", 15, device))
+            self.send(placement("next", name+"dial", 17, device))
+            self.assertFalse(self.images(name))
+            self.send(dock(device, label))
+            self.assertTrue(self.images(name))
+            for suffix in ("zero", "physical", "dial"):
+                self.assertFalse(self.images(name+suffix))
+            ticket = self.host.image_guard(name)
+            bad = dock(device, label)
+            bad["deviceInfo"]["size"]["rows"] = 4
+            self.send(bad)
+            self.assertFalse(ticket())
+            self.send(dock(device, label))
+            self.assertEqual(len(self.images(name)), 2)
+
     async def test_reconnect_and_no_demand_without_lcd(self):
         for key, index in (("origin", 0), ("physical", 16)):
             self.send(placement("playpause", key, index))

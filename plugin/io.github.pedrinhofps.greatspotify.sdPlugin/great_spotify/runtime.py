@@ -844,11 +844,14 @@ class HostSession:
             return SquarePlacement.read(packet)
         return None
 
+    def _square_device(self, packet):
+        return packet.payload.get("name") in MODELS
+
     def _update_device(self, packet):
         previous = self.lcd_devices.get(packet.device)
         current = None
         if self.lcd_enabled and packet.event == "deviceDidConnect" and compatible_grid(packet.payload):
-            current = packet.payload.get("name") in MODELS
+            current = self._square_device(packet)
         if previous == current:
             return
         if current is None:

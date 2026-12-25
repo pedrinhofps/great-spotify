@@ -1,5 +1,7 @@
 """Composição Windows para o transporte assíncrono. Sem abrir hosts ou contas."""
 
+from uuid import UUID
+
 from .controls import PlaybackControls
 from .windows_artwork import WindowsArtwork
 from .encoders import Routes, experimental_manifest
@@ -17,6 +19,16 @@ class MediaSession(HostSession):
         super().__init__(declared, *args, **kwargs, on_dial=self._dial)
         if identity:
             identity.listeners.add(self._identity_changed)
+
+    def _square_device(self, packet):
+        # No catálogo Windows 2026.1223.2019 a grade 5x3 tipo 0 só
+        # existe no D200(X). O UUID é do cadastro, não do modelo.
+        # SquarePlacement ainda exclui origem, Encoder e linha física.
+        try:
+            device = UUID(packet.device)
+        except ValueError:
+            return super()._square_device(packet)
+        return device.int != 0 and str(device) == packet.device
 
     def _identity_changed(self):
         if self.connected:
