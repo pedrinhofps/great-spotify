@@ -60,7 +60,7 @@ PACKAGE_FILES = (
     "icon.png",
     "inspector.css",
     "inspector.html",
-    "inspector.js",
+    "encoder_editor.js", "inspector.js",
     "playlist_editor.js",
     "visual_editor.js",
     "personal_editor.js",

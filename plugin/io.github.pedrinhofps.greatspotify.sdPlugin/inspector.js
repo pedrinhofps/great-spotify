@@ -256,12 +256,16 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
   }
   saveStatus.textContent = "Aguardando as configurações do Taurilanzi.";
   const kind = action.action.startsWith(ACTION_PREFIX) ? action.action.slice(ACTION_PREFIX.length) : "";
+  // O shim desta versão do Taurilanzi fixa Keypad mesmo nos dials.
+  const windows = /^Win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
+  const dial = windows && kind !== "widekey" && (kind === "encoder" || action.payload?.controller === "Encoder"
+    || (window.location && new URLSearchParams(window.location.search).get("controller") === "Encoder"));
+  const encoder = dial ? encoderEditor(form, kind, sendToHost, scheduleSave) : null;
   const wide = kind === "widekey";
-  const isPlaylist = kind === "playlist";
+  const isPlaylist = !dial && kind === "playlist";
   const playlist = isPlaylist ? playlistEditor(sendToHost, () => { updateControls(true); scheduleSave(true); }) : null;
   const spotifyPanel = document.querySelector("#spotify-connection");
-  const spotify = VISUAL_KINDS.has(kind) && spotifyPanel ? spotifyConnection(spotifyPanel, sendToHost) : null;
-  const windows = /^Win/i.test(navigator.userAgentData?.platform || navigator.platform || "");
+  const spotify = (dial || VISUAL_KINDS.has(kind)) && spotifyPanel ? spotifyConnection(spotifyPanel, sendToHost) : null;
   if (wide) {
     groups.set(kind, document.querySelector("#wide-options"));
     form.dataset.kind = "wide";
@@ -269,9 +273,9 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
     const hint = document.querySelector("#wide-source-hint");
     if (windows && hint?.textContent) hint.textContent = hint.textContent.replace("via MPRIS", "do Windows");
   }
-  const fields = Object.entries(ACTION_FIELDS.get(kind) ?? {});
+  const fields = dial ? [] : Object.entries(ACTION_FIELDS.get(kind) ?? {});
   const methodRow = document.querySelector("#volume-method-row");
-  const windowsVolume = ["volumeup", "volumedown", "mute"].includes(kind)
+  const windowsVolume = !dial && ["volumeup", "volumedown", "mute"].includes(kind)
     && windows;
   if (methodRow) methodRow.hidden = !windowsVolume;
   if (windowsVolume) {
@@ -279,7 +283,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
   }
   const visualGroup = document.querySelector("#visual-options");
   if (visualGroup) visualGroup.hidden = true;
-  const visual = VISUAL_KINDS.has(kind) && visualGroup
+  const visual = !dial && VISUAL_KINDS.has(kind) && visualGroup
     ? visualEditor(visualGroup, kind, sendToHost, scheduleSave, fields.length && !isPlaylist ? restoreBehavior : null,
         () => Number(document.querySelector("#volume-step")?.value),
         wide || isPlaylist ? () => {
@@ -299,6 +303,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
     document.querySelector("#wide-animation").hidden = false;
   }
   const managed = new Set(["schemaVersion", "revision", "debug", "debugLogging", ...fields.map(([name]) => name)]);
+  if (encoder) managed.add("encoder");
   if (visual) {
     managed.add("visual");
     managed.add("themeLink");
@@ -337,6 +342,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
     visual?.enable(editable);
     personal?.enable(editable && visual.compatible());
     playlist?.enable(editable);
+    encoder?.enable(editable);
     for (const [name, definition] of fields) {
       const visible = applies(definition);
       inputs[name].disabled = !editable || !visible;
@@ -353,6 +359,10 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
 
   function readDraft() {
     const draft = {debugLogging: (pending ?? confirmed)?.debugLogging ?? false};
+    if (encoder) {
+      draft.encoder = encoder.draft();
+      return draft.encoder ? draft : null;
+    }
     const appearance = visual?.draft();
     if (appearance === null) return null;
     if (appearance) draft.visual = appearance;
@@ -376,6 +386,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
     for (const [name] of fields) inputs[name].value = String(settings[name]);
     visual?.show(settings.visual);
     playlist?.show();
+    encoder?.show(settings.encoder);
     themeLink = settings.themeLink;
     updateControls(true);
     visual?.refresh();
@@ -391,6 +402,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
 
   function sameValues(left, right) {
     return left !== null && right !== null && left.debugLogging === right.debugLogging
+      && sameVisual(left.encoder, right.encoder)
       && sameVisual(left.visual, right.visual)
       && sameVisual(left.themeLink, right.themeLink)
       && fields.every(([name, definition]) => {
@@ -490,7 +502,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
 
   function receiveSettings(packet, localized = false) {
     const raw = packet.payload.settings;
-    const next = readSettings(raw, fields, Boolean(visual));
+    const next = encoder ? encoderSettings(raw, kind) : readSettings(raw, fields, Boolean(visual));
     if (next === null) {
       incompatible = true;
       clearTimeout(saveTimer);
@@ -584,6 +596,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
     personal?.close();
     spotify?.close();
     playlist?.close();
+    encoder?.close();
     socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
     socket.close();
     closeInspector = undefined;
@@ -595,7 +608,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
       return;
     }
     spotify?.open();
-    if (isPlaylist) sendToHost("sendToPlugin", {command: "spotify-connection", operation: "status"});
+    if (isPlaylist || dial) sendToHost("sendToPlugin", {command: "spotify-connection", operation: "status"});
     awaitSettings(false);
   };
   socket.onclose = socket.onerror = disconnected;
@@ -624,6 +637,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
       visual?.receive(packet.payload);
       personal?.receive(packet.payload);
       spotify?.receive(packet.payload.spotifyConnection);
+      encoder?.receive(packet.payload);
       playlist?.connection(packet.payload.spotifyConnection);
       playlist?.receive(packet.payload.playlistResponse);
       playlist?.content(packet.payload.playlistContent);

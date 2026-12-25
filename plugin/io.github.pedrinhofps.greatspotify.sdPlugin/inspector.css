@@ -167,3 +167,39 @@ output:empty { display: none; }
 #repeat-order-row:not([hidden]), #playlist-mine-row, #playlist-link-row, #playlist-device-row {
   grid-template-columns: minmax(0, 1fr);
 }
+
+.dial-panel { display: grid; gap: 9px; min-width: 0; padding: 6px 0 0; }
+.dial-panel header { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
+.dial-panel header img { width: 38px; height: 38px; }
+.dial-panel h1 { font-size: 18px; line-height: 1.2; margin: 0; letter-spacing: -.3px; }
+.dial-card { border: 1px solid var(--line); border-radius: 10px; background: #292c2d; }
+.dial-card[open] { border-color: #667c74; background: #25292a; }
+.dial-card > summary {
+  display: grid; grid-template-columns: 32px 1fr 12px; align-items: center; column-gap: 11px;
+  list-style: none; padding: 12px 14px; color: #f3f4f4;
+}
+.dial-card > summary b {
+  grid-row: 1 / 3; display: grid; place-items: center; height: 32px; font: 21px/1 "Segoe UI Symbol";
+  background: #39394c; border-radius: 9px; color: #d1cfff;
+}
+.dial-card > summary small { grid-column: 2; font-weight: 450; font-size: 13px; color: var(--muted); }
+.dial-card > summary::after {
+  content: ""; grid-area: 1 / 3 / 3; width: 7px; height: 7px;
+  border: solid var(--mint); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.dial-card[open] > summary::after { transform: rotate(225deg); }
+.dial-card[open] > summary small { display: none; }
+.dial-card fieldset, .dial-fields { display: grid; gap: 9px; min-width: 0; margin: 0; }
+.dial-card fieldset { padding: 0 13px 13px; border: 0; }
+.dial-card fieldset > select { border-color: #728a82; color: var(--mint); }
+.dial-fields:empty { display: none; }
+.dial-fields .hint { margin: 0; line-height: 1.45; }
+.dial-fields .setting-row { grid-template-columns: minmax(90px, 1fr) minmax(0, 63%); }
+.dial-fields .setting-row:has(input[type=checkbox]) { grid-template-columns: 1fr auto; }
+.dial-panel button.subtle { color: var(--mint); }
+.dial-panel > button { margin-top: 3px; }
+.dial-panel + .save-status { color: var(--muted); font-size: 12px; text-align: left; }
+@media (max-width: 380px) {
+  .dial-fields .setting-row { grid-template-columns: 1fr; }
+}
+

@@ -149,7 +149,7 @@ def main():
         flags = ["--add-data", f"{BUNDLE / 'manifest.json'}:."]
         for folder in (BUNDLE / "assets", base / "fonts", base / "codecs"):
             flags.extend(["--add-data", f"{folder}:{folder.name}"])
-        for asset in ("inspector.html", "inspector.css", "inspector.js", "playlist_editor.js",
+        for asset in ("inspector.html", "inspector.css", "encoder_editor.js", "inspector.js", "playlist_editor.js",
                       "visual_editor.js", "personal_editor.js"):
             flags.extend(["--add-data", f"{BUNDLE / asset}:."])
         for name in ("Rsvg", "Gdk", "GdkPixbuf", "PangoCairo"):

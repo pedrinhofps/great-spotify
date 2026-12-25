@@ -7,7 +7,7 @@ const {test} = require("node:test");
 const {createContext, runInContext} = require("node:vm");
 
 const plugin = path.join(__dirname, "../plugin/io.github.pedrinhofps.greatspotify.sdPlugin");
-const code = ["visual_editor.js", "personal_editor.js", "playlist_editor.js", "inspector.js"].map((name) => readFileSync(path.join(plugin, name), "utf8")).join("\n");
+const code = ["visual_editor.js", "personal_editor.js", "playlist_editor.js", "encoder_editor.js", "inspector.js"].map((name) => readFileSync(path.join(plugin, name), "utf8")).join("\n");
 const markup = readFileSync(path.join(plugin, "inspector.html"), "utf8");
 const square = {controller: "Keypad", width: 196, height: 196, coordinates: {column: 1, row: 0}};
 const action = "io.github.pedrinhofps.greatspotify.next";

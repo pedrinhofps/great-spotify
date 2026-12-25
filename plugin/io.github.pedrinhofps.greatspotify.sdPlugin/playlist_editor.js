@@ -208,6 +208,12 @@ function playlistEditor(send, changed) {
   clearMine();
   return {
     receive,
+    switchMovement() {
+      cancel("selection", true);
+      get("link").value = status.textContent = get("execution").textContent = "";
+      selected = null;
+      resolving = "";
+    },
     content(item) {
       if (item && item.uri === uri.value) { selected = item; paintSelected(); }
     },
