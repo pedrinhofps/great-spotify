@@ -24,7 +24,7 @@ def build(base, bundle, python, run, qa):
     manifest = experimental_manifest(manifest)
     for action in manifest["Actions"]:
         if action["UUID"].endswith((".volumeup", ".volumedown", ".mute")):
-            action["Tooltip"] = "Volume interno indisponível nesta prévia. Os ajustes são preservados."
+            action["Tooltip"] = "Teste local da barra de volume. Use apenas com a reprodução neste computador."
         if action["UUID"].endswith(".widekey"):
             action["Tooltip"] = "Exibe a mídia do player selecionado no Windows."
     data = dest / "manifest.json"

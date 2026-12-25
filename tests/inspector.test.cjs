@@ -1526,7 +1526,7 @@ for (const kind of ["volumeup", "volumedown", "mute"]) {
     const first = openAction(kind, "primeiro", "Win32", true);
     first.settings({schemaVersion: 2, volumeMethod: "mixer", volumeStep: 7, volumeLimit: 54,
       restoreMode: "fixed", restoreVolume: 27, extension: "manter"});
-    assert.match(first.ui.field("#local-volume-status").textContent, /indisponível/);
+    assert.match(first.ui.field("#local-volume-status").textContent, /Teste local/);
     assert.ok(first.ui.field("#spotify-connection").hidden);
     assert.ok(!first.ui.socket.sent.some(p => p.payload?.command === "spotify-connection"));
     first.ui.option(kind === "mute" ? "#restore-volume" : "#volume-step", 8);

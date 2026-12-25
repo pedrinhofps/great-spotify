@@ -20,6 +20,7 @@ class MediaSession(HostSession):
         declared = experimental_manifest(manifest)
         self.routes = Routes(declared, self._dispatch)
         self.options = {}
+        self.volume_reports = {}
         self.last_rotation_like = None
         super().__init__(declared, *args, **kwargs, on_dial=self._dial)
         if identity:
@@ -70,9 +71,20 @@ class MediaSession(HostSession):
         super()._spotify_command(context_id, payload)
 
     def _handle(self, packet):
+        if (packet.event == "sendToPlugin" and packet.payload.get("command") == "local-volume-status"
+                and packet.context in self.visual_inspectors):
+            self.volume_reports.pop(packet.context, None)
+            self._report_volume()
+            return
         super()._handle(packet)
         if self.connected and packet.event not in EVENTS:
             self.controls.cancel_obsolete_media()
+            if hasattr(self.volume, "sync"):
+                self.volume.sync(any(self._volume_action(b.action) and not b.encoder for b in self.contexts.values())
+                                 or any(self._volume_action(a) for actions in self.routes.bindings.values()
+                                        for a in actions.values())
+                                 or any(self._volume_action(a) for a in self.visual_inspectors.values()))
+                self._report_volume()
             self._sync_identity()
             # O WebView pode pedir status antes de o host anunciar o inspector.
             if (packet.event == "propertyInspectorDidAppear" and self.spotify
@@ -80,6 +92,24 @@ class MediaSession(HostSession):
                     and any(action in (LIKE, PLAYLIST)
                             for action in self.routes.bindings.get(packet.context, {}).values())):
                 self._spotify_command(packet.context, {"operation": "status"})
+
+    def _volume_changed(self):
+        super()._volume_changed()
+        self._report_volume()
+
+    def _report_volume(self):
+        if not self.connected or not hasattr(self.volume, "message"):
+            return
+        for context in self.volume_reports.keys() - self.visual_inspectors.keys():
+            del self.volume_reports[context]
+        for context, action in tuple(self.visual_inspectors.items()):
+            if (self._volume_action(action) or action == ENCODER or context in self.routes.bindings):
+                message = self.volume.message
+                if self.volume_reports.get(context) != message:
+                    self.volume_reports[context] = message
+                    if not self._emit(self.codec.context_message(
+                            "sendToPropertyInspector", context, {"localVolume": message})):
+                        return
 
     def _dial_likes(self):
         return any(LIKE in actions.values() for actions in self.routes.bindings.values())
@@ -173,12 +203,15 @@ class MediaSession(HostSession):
             self.identity.sync(False)
         self.routes.bindings.clear()
         self.options.clear()
+        self.volume_reports.clear()
+        if hasattr(self.volume, "sync"):
+            self.volume.sync(False)
         self.media.cancel_command()
         self.scheduler.close()
 
 
 class UnavailableVolume:
-    """Sem escrita local confirmável. Nunca delegar volume a GSMTC ou à conta."""
+    """Sem provedor injetado, nunca delegar volume a GSMTC ou à conta."""
     available = False
 
     @staticmethod

@@ -102,17 +102,22 @@ async def media_runtime(*, authenticated=False):
         from .visual_assets import AssetStore
         from .windows_media import WindowsMedia
         from .windows_runtime import WindowsRuntime
+        from .windows_local_volume import LocalVolume
+        from .windows_slider import access
+        from .storage import directory
 
         media = WindowsMedia(WinRT())
         web = None
         if authenticated:
             from .windows_web import WindowsWeb
             web = WindowsWeb(media)
+        volume = LocalVolume(access, directory("state"))
         media.start()
         try:
-            yield WindowsRuntime(media, load_manifest(), None, web=web,
+            yield WindowsRuntime(media, load_manifest(), None, volume=volume, web=web,
                                  visual=VisualEngine(AssetStore.local()))
         finally:
+            await volume.aclose()
             if web:
                 await web.aclose()
             await media.aclose()

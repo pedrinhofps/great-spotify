@@ -270,6 +270,7 @@ function encoderEditor(form, kind, send, save) {
       editor?.enable(ready);
     },
     receive(payload) {
+      if (payload.localVolume) notice.textContent = volumeStatus(payload.localVolume);
       if (payload.spotifyConnection) connection = payload.spotifyConnection;
       if (active) {
         editor.connection(payload.spotifyConnection);

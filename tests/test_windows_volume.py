@@ -1,4 +1,4 @@
-"""O produto bloqueia volume. Slider é apenas um provedor de laboratório."""
+"""Volume local. Acesso UIA sintético isolado do Spotify pessoal."""
 import asyncio
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -79,7 +79,7 @@ class Volume(unittest.IsolatedAsyncioTestCase):
         self.queue.submit(key, settings, result.set_result, ticks=ticks)
         return result
 
-    async def test_real_default_blocks_both_legacy_methods_offline(self):
+    async def test_no_provider_blocks_both_legacy_methods_offline(self):
         self.assertIsNone(self.runtime.web)
         for method in ("mixer", "internal", None, "invalid"):
             for action in ("volumeup", "volumedown", "mute"):
@@ -95,39 +95,111 @@ class Volume(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((migrated["volumeStep"], migrated["volumeLimit"]), (step, 87))
             self.assertNotIn("volumeMethod", migrated)
 
-    async def test_synthetic_rounding_is_not_confirmation(self):
-        slider = Slider(self.root)
+    async def local(self):
+        from great_spotify.windows_local_volume import LocalVolume
+        from scripts.windows_display_lab import until
+
+        def access(expected=None, target=None, valid=None):
+            if expected is None:
+                return self.sample
+            if not valid() or self.sample != expected:
+                return False
+            self.writes.append(target)
+            self.sample = self.sample[0], self.apply(target)
+            return True
+
+        slider = LocalVolume(access, self.root)
+        self.addAsyncCleanup(slider.aclose)
+        self.writes = []
+        self.apply = lambda value: value
         self.open(slider)
-        slider.accept = lambda requested: round(requested, 1)
+        slider.sync(True)
+        await until(lambda: slider.available)
+        return slider
+
+    async def test_synthetic_rounding_is_not_confirmation(self):
+        self.sample = 1, .4
+        slider = await self.local()
+        self.apply = lambda requested: round(requested, 1)
         self.assertEqual(await self.submit("volumedown", volumeStep=1), R.UNCONFIRMED)
         self.assertEqual(slider.state.volume, .4)
+        self.assertIn("não confirmado", slider.message)
         self.assertEqual(await self.submit("volumedown", volumeStep=10), R.CONFIRMED)
         self.assertEqual(slider.state.volume, .3)
+        self.assertEqual(self.writes, [.39, .3])
 
     async def test_synthetic_external_restart_mute_fixed_and_memory(self):
-        slider = Slider(self.root)
-        self.open(slider)
-        slider.level = .27
+        self.sample = 1, .4
+        slider = await self.local()
+        self.sample = 1, .27
         self.assertEqual(await self.submit("mute"), R.CONFIRMED)
         self.queue.close()
-        slider = Slider(self.root, 0.)
-        self.open(slider)
+        await slider.aclose()
+        slider = await self.local()
         self.assertEqual(await self.submit("mute"), R.CONFIRMED)
-        self.assertEqual(slider.level, .27)
+        self.assertEqual(slider.state.volume, .27)
         await self.submit("mute")
         await self.submit("mute", restoreMode="fixed", restoreVolume=19)
-        self.assertEqual(slider.level, .19)
+        self.assertEqual(slider.state.volume, .19)
 
     async def test_synthetic_rapid_order_and_limits(self):
-        slider = Slider(self.root)
-        self.open(slider)
+        self.sample = 1, .4
+        await self.local()
         results = [self.submit("volumeup", 100, volumeStep=2, volumeLimit=80),
                    self.submit("volumedown", 3, volumeStep=5, volumeLimit=10),
                    self.submit("volumeup", 1, volumeStep=1)]
         self.assertEqual(await asyncio.gather(*results), [R.CONFIRMED]*3)
-        self.assertEqual(slider.history, [.66])
+        self.assertEqual(self.writes, [.66])
         await self.submit("volumedown", 100, volumeLimit=13)
-        self.assertEqual(slider.level, .13)
+        self.assertEqual(self.sample, (1, .13))
+
+    async def test_session_switch_unavailable_and_recovery(self):
+        from scripts.windows_display_lab import until
+        self.sample = 1, .4
+        slider = await self.local()
+        self.sample = 2, .39
+        self.assertEqual(await self.submit("volumeup"), R.STALE)
+        self.sample = None
+        await until(lambda: not slider.available)
+        self.assertEqual(await self.submit("mute"), R.UNAVAILABLE)
+        self.assertFalse(self.writes)
+        self.sample = 3, .1
+        await until(lambda: slider.available)
+        self.assertEqual(await self.submit("volumeup", volumeStep=1, volumeMethod="mixer"), R.CONFIRMED)
+        self.assertEqual(self.writes, [.11])
+        self.assertIsNone(self.runtime.web)
+        self.media.set_volume.assert_not_called()
+
+    async def test_dial_and_inspector_without_account(self):
+        from scripts.windows_display_lab import until
+        from test_host_portable import DIAL, KEY, message
+        from great_spotify.render import VisualEngine
+        from great_spotify.visual_assets import AssetStore
+        self.sample = 1, .2
+        slider = await self.local()
+        slider.sync(False)
+        self.queue.close()
+        self.runtime.visual = VisualEngine(AssetStore(self.root))
+        packets = []
+        host = self.runtime.session(lambda p: packets.append(p) or True)
+        self.addCleanup(host.disconnect)
+        host.open("test")
+        def send(event, raw, name="volumeup", context="dial"):
+            host.receive(message(event, raw, context=context, action=ACTION_PREFIX + name).encode())
+        send("deviceDidConnect", {})
+        send("willAppear", dict(DIAL, settings=dict(schemaVersion=2, volumeStep=5)))
+        send("propertyInspectorDidAppear", DIAL)
+        await until(lambda: slider.available)
+        send("dialRotate", dict(DIAL, ticks=2))
+        await until(lambda: slider.state.volume == .3)
+        self.assertTrue(any("30%" in p["payload"].get("localVolume", "") for p in packets[1:]))
+        self.assertFalse(any(p["event"] == "setImage" for p in packets))
+        send("willAppear", dict(KEY, settings=dict(schemaVersion=2, volumeStep=1)), "volumedown", "key")
+        send("keyDown", KEY, "volumedown", "key")
+        await until(lambda: slider.state.volume == .29)
+        self.assertEqual(self.writes, [.3, .29])
+        host.disconnect()
+        self.assertFalse(slider.demand)
 
     async def test_synthetic_restart_drops_stale_batch(self):
         slider = Slider(self.root)

@@ -232,7 +232,12 @@ function spotifyConnection(panel, send) {
   return {receive, unavailable, open() { if (panel.open) request("status"); }, close() { clearTimeout(timer); }};
 }
 
-const LOCAL_VOLUME_NOTICE = "Volume interno indisponível nesta prévia. Não foi possível confirmar o ajuste da barra do Spotify. Suas configurações ficam salvas.";
+const LOCAL_VOLUME_NOTICE = "Teste local de volume. Use o Spotify neste computador e deixe a barra visível. A precisão depende do aplicativo.";
+
+function volumeStatus(message) {
+  return typeof message === "string" && message.length <= 180
+    ? "Volume local experimental · " + message : LOCAL_VOLUME_NOTICE;
+}
 
 function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) {
   closeInspector?.();
@@ -611,6 +616,7 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
       return;
     }
     spotify?.open();
+    if (localVolume || dial) sendToHost("sendToPlugin", {command: "local-volume-status"});
     if (isPlaylist) sendToHost("sendToPlugin", {command: "spotify-connection", operation: "status"});
     awaitSettings(false);
   };
@@ -640,6 +646,9 @@ function connectElgatoStreamDeckSocket(port, uuid, register, _info, actionInfo) 
       visual?.receive(packet.payload);
       personal?.receive(packet.payload);
       spotify?.receive(packet.payload.spotifyConnection);
+      if (localVolume && notice && packet.payload.localVolume) {
+        notice.textContent = volumeStatus(packet.payload.localVolume);
+      }
       encoder?.receive(packet.payload);
       playlist?.connection(packet.payload.spotifyConnection);
       playlist?.receive(packet.payload.playlistResponse);
