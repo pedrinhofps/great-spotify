@@ -1,4 +1,4 @@
-"""Exercita o ZIP Windows nativo com um servidor descartável, sem descobrir mídia."""
+"""Exercita o ZIP Windows com perfil descartável, descoberta nativa e sem comandos."""
 import asyncio
 import base64
 from hashlib import sha256
@@ -41,6 +41,8 @@ async def exercise(directory, root):
     assert binary[pe:pe+6] == b"PE\x00\x00\x64\x86" and struct.unpack_from("<H", binary, pe+92) == (2,)
     expected = {a["UUID"].split(".")[-1] for a in manifest["Actions"]}
     assert len(expected) == 12
+    assert sum(a.get("VisibleInActionsList", True) for a in manifest["Actions"]) == 11
+    assert manifest["Actions"][-1]["VisibleInActionsList"] is False
     expected.remove("encoder")
     assert manifest["Actions"][-1]["Controllers"] == ["Encoder"]
     assert (bundle/"catalog/encoder.svg").is_file()
@@ -52,7 +54,7 @@ async def exercise(directory, root):
         for i, name in enumerate(sorted(expected), 1):
             await ws.send(json.dumps(placement(name, name, i, DEVICE)))
         await ws.send(json.dumps(placement("next", "origin", 0, DEVICE)))
-        dial = placement("encoder", "dial", 1, DEVICE)
+        dial = placement("mute", "dial", 1, DEVICE)
         dial["payload"]["controller"] = "Encoder"
         await ws.send(json.dumps(dial))
         await ws.send(json.dumps(dock(DEVICE, "Minha mesa")))
@@ -67,8 +69,7 @@ async def exercise(directory, root):
         await ws.close(code=1011 if len(rounds) == 1 else 1000)
 
     env = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "ComSpec", "SystemDrive")}
-    env.update(PATH=str(Path(env["SystemRoot"])/"System32"), TAURILANZI_NO_DOCK="1",
-               GREAT_SPOTIFY_OFFLINE="1", TEMP=str(root), TMP=str(root),
+    env.update(PATH=str(Path(env["SystemRoot"])/"System32"), TEMP=str(root), TMP=str(root),
                APPDATA=str(root), LOCALAPPDATA=str(root), USERPROFILE=str(root))
     async with serve(host, "127.0.0.1", 0, compression=None) as server:
         process = await asyncio.create_subprocess_exec(
@@ -80,8 +81,9 @@ async def exercise(directory, root):
             if process.returncode is None:
                 process.kill()
                 await process.wait()
-    assert result == 0 and len(rounds) == 2 and rounds[0] == rounds[1]
-    print("11 PNGs idênticos após reconexão, saída normal. SHA-256", digest)
+    # A reprodução local pode mudar entre os registros.
+    assert result == 0 and len(rounds) == 2 and rounds[0].keys() == rounds[1].keys()
+    print("11 PNGs por registro, reconexão e saída normal. SHA-256", digest)
 
 
 if __name__ == "__main__":

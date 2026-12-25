@@ -10,14 +10,14 @@ from package import PACKAGE_FILES
 def build(base, bundle, python, run, qa):
     scripts = Path(__file__).resolve().parent
     name = "GreatSpotifyQA" if qa else "GreatSpotify"
-    version = "1.1.0-dev.8g2." + ("3" if qa else "5")
+    version = "1.1.0-dev.8g2r.1" if qa else "1.1.0-preview.1"
     dest = base / name
     dest.mkdir()
     manifest = json.loads((bundle / "manifest.json").read_text("utf8"))
     manifest.pop("CodePathLin")
     manifest.update(Version=version, OS=[{"Platform": "windows"}],
                     CodePathWin=name+".exe", CodePath=name+".exe",
-                    Description="Controles do Spotify e mídia local na Wide Key.")
+                    Description="Great Spotify 1.1.0 Windows Preview 1 · Spotify e mídia local na Wide Key.")
     import sys
     sys.path.insert(0, str(bundle))
     from great_spotify.encoders import experimental_manifest
@@ -44,8 +44,23 @@ def build(base, bundle, python, run, qa):
         def add(file, relative):
             z.write(file, bundle.name + "/" + relative)
         add(data, "manifest.json")
+        licenses = base / "ucrt64/share/licenses"
+        for file in sorted(licenses.rglob("*")):
+            if file.is_file():
+                add(file, "licenses/ucrt64/" + file.relative_to(licenses).as_posix())
+        add(base / "deps/h11-0.16.0.dist-info/licenses/LICENSE.txt", "licenses/h11.txt")
+        for info in sorted((base / "deps").glob("win32more*.dist-info/METADATA")):
+            add(info, "licenses/" + info.parent.stem + ".txt")
         add(bundle / "catalog/encoder.svg", "catalog/encoder.svg")
         for item in PACKAGE_FILES:
+            if item == "THIRD_PARTY_NOTICES.md":
+                original = (bundle / item).read_text("utf8")
+                z.writestr(bundle.name + "/" + item,
+                           "# Windows x64\n\nThis personal build bundles Python, win32more, h11, "
+                           "native libraries and fonts. See licenses/ for notices from the build environment "
+                           "(a superset of the runtime), and _internal/fonts/ for font licenses. "
+                           "The packaging description below applies to Linux.\n\n" + original)
+                continue
             if not item.startswith(("great_spotify/", "assets/")) and item not in ("run-plugin", "manifest.json"):
                 add(bundle / item, item)
         for file in sorted(app.rglob("*")):
