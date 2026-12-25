@@ -49,6 +49,13 @@ class Dials(unittest.TestCase):
     def send(self, *args, **kw):
         self.host.receive(message(*args, **kw).encode())
 
+    def test_catalog_preserves_experimental_id_only_for_existing_dials(self):
+        actions = self.manifest["Actions"]
+        self.assertEqual([a["UUID"] for a in actions if a.get("VisibleInActionsList", True)],
+                         [a["UUID"] for a in load_manifest()["Actions"]])
+        self.assertEqual(actions[-1]["UUID"], ACTION_PREFIX + "encoder")
+        self.assertEqual(actions[-1]["Controllers"], ["Encoder"])
+
     def test_four_routes(self):
         self.assertEqual(len(self.routes.allowed), 10)
         with self.assertRaises(ValueError):

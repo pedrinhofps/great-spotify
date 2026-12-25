@@ -6,8 +6,22 @@ const {runInNewContext} = require("node:vm");
 const bundle = path.join(__dirname, "../plugin/io.github.pedrinhofps.greatspotify.sdPlugin");
 const code = ["playlist_editor.js", "encoder_editor.js", "inspector.js"]
   .map(file => readFileSync(path.join(bundle, file), "utf8")).join("\n");
-const {encoderSettings, movement, actions} = runInNewContext(code + "\n({encoderSettings,movement,actions:Object.keys(DIAL_ACTIONS)})");
+const {encoderSettings, movement, actions, volumeAdditions} = runInNewContext(code +
+  "\n({encoderSettings,movement,volumeAdditions,actions:Object.keys(DIAL_ACTIONS)})");
 const read = (raw, action = "encoder") => encoderSettings(raw, action)?.encoder;
+
+test("Completar volume não altera comandos existentes, passos ou soltura", () => {
+  const old = read({schemaVersion: 2, volumeStep: 4, volumeMethod: "mixer"}, "volumeup");
+  old.release = movement("previous");
+  const result = {...old, ...volumeAdditions(old)};
+  assert.equal(old.left.action, "none");
+  assert.equal(result.left.action, "volumedown");
+  assert.equal(result.right.volumeMethod, "mixer");
+  assert.equal(result.right.volumeStep, 4);
+  assert.equal(result.press.action, "mute");
+  assert.equal(result.release.action, "previous");
+  assert.equal(Object.keys(volumeAdditions(result)).length, 0);
+});
 
 test("As quatro escolhas iniciais e as onze opções de movimento", () => {
   const routes = read({});

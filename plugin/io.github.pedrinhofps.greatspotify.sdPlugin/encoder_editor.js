@@ -54,6 +54,15 @@ function encoderSettings(raw, kind) {
   return {...settings, encoder};
 }
 
+// Só completar movimentos livres e somente com uma ação explícita do usuário.
+function volumeAdditions(routes) {
+  const additions = {};
+  for (const [key, action] of Object.entries({left: "volumedown", right: "volumeup", press: "mute"})) {
+    if (routes[key].action === "none") additions[key] = movement(action);
+  }
+  return additions;
+}
+
 function encoderEditor(form, kind, send, save) {
   const create = (tag, text, style) => {
     const element = document.createElement(tag);
@@ -65,10 +74,14 @@ function encoderEditor(form, kind, send, save) {
   const panel = create("section", "", "dial-panel");
   const header = create("header");
   const icon = create("img");
-  icon.src = "catalog/encoder.svg";
+  icon.src = "catalog/" + kind + ".svg";
   icon.alt = "";
-  header.append(icon, create("h1", "Encoder do Spotify"));
+  header.append(icon, create("h1", "Movimentos do encoder"));
   panel.append(header);
+  if (kind !== "encoder") {
+    panel.append(create("p", "Ação no Taurilanzi: " + DIAL_ACTIONS[kind] +
+      ". Escolha abaixo o que cada movimento faz.", "hint"));
+  }
   form.prepend(panel);
   const status = document.querySelector("#save-status");
   panel.after(status);
@@ -76,6 +89,16 @@ function encoderEditor(form, kind, send, save) {
   const playlistPanel = document.querySelector("#playlist-content");
   const uri = document.querySelector("#playlist-uri");
   let editor, active, connection, enabled = false;
+  const complete = create("button", "Completar volume e mudo", "subtle");
+  complete.id = "dial-volume";
+  function additions() {
+    return volumeAdditions(Object.fromEntries([...cards].map(([key, card]) => [key, card.value])));
+  }
+  complete.onclick = () => {
+    if (!enabled) return;
+    for (const [key, value] of Object.entries(additions())) render(cards.get(key), value);
+    save(true);
+  };
 
   function selectPlaylist(card) {
     if (!editor) {
@@ -100,6 +123,7 @@ function encoderEditor(form, kind, send, save) {
   }
 
   function refresh() {
+    complete.hidden = !["mute", "volumeup", "volumedown"].includes(kind) || !Object.keys(additions()).length;
     const needsAccount = [...cards.values()].some(({value}) =>
       value.volumeMethod === "internal" || ["like", "playlist"].includes(value.action));
     document.querySelector("#spotify-connection").hidden = !needsAccount;
@@ -224,7 +248,7 @@ function encoderEditor(form, kind, send, save) {
     for (const [key, card] of cards) render(card, movement(MOVEMENTS[key][2]));
     save(true);
   };
-  panel.append(reset);
+  panel.append(complete, reset);
   return {
     draft() {
       const encoder = {version: 1};
@@ -247,6 +271,7 @@ function encoderEditor(form, kind, send, save) {
       enabled = ready;
       for (const card of cards.values()) card.body.disabled = !ready;
       reset.disabled = !ready;
+      complete.disabled = !ready;
       editor?.enable(ready);
     },
     receive(payload) {

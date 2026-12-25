@@ -71,7 +71,8 @@ def experimental_manifest(manifest):
         result["Actions"].append(dict(
             UUID=result["UUID"] + ".encoder", Name="Encoder do Spotify",
             Tooltip="Configure cada giro, a pressão e a soltura do encoder.",
-            Controllers=["Encoder"], SupportedInMultiActions=False,
+            # Manter o UUID da 8G.2 para mapas existentes, fora do seletor.
+            Controllers=["Encoder"], SupportedInMultiActions=False, VisibleInActionsList=False,
             PropertyInspectorPath="inspector.html", Icon="catalog/encoder",
             States=[dict(Image="icon", ShowTitle=False)],
         ))
