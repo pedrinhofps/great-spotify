@@ -37,6 +37,7 @@ def build(base, bundle, python, run, qa):
         flags.extend(["--exclude-module", mod])
     entry = scripts / ("windows_host_qa.py" if qa else "windows_plugin.py")
     run(python, "-m", "PyInstaller", "--onedir", "--windowed", "--noupx",
+        "--additional-hooks-dir", scripts / "windows_hooks",
         "--name", name, "--paths", bundle, *flags, "--distpath", dest, entry, cwd=dest)
     app = dest / name
     archive = dest / f"Great-Spotify-{version}-Windows-x64.zip"

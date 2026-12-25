@@ -26,6 +26,7 @@ async def exercise(directory, root):
     if digest != path.with_suffix(".zip.sha256").read_text("ascii").split()[0]:
         raise ValueError("Checksum incorreto.")
     with ZipFile(path) as archive:
+        assert not any("gnutls" in name.lower() and name.endswith(".dll") for name in archive.namelist())
         if archive.testzip() or any(not name.startswith(UUID+".sdPlugin/") or ".." in Path(name).parts
                                     for name in archive.namelist()):
             raise ValueError("Pacote inválido.")
