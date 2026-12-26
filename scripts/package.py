@@ -79,7 +79,7 @@ PACKAGE_FILES = (
 def build(output_directory: Path) -> tuple[Path, Path]:
     manifest = json.loads((PLUGIN_DIRECTORY / "manifest.json").read_text(encoding="utf-8"))
     output_directory.mkdir(parents=True, exist_ok=True)
-    archive = output_directory / f"Great-Spotify-{manifest['Version']}.zip"
+    archive = output_directory / f"Great-Spotify-{manifest['Version']}-Linux.zip"
 
     checksum = archive.with_suffix(".zip.sha256")
     with TemporaryDirectory(dir=output_directory) as directory:
@@ -94,7 +94,7 @@ def build(output_directory: Path) -> tuple[Path, Path]:
                 package.writestr(entry, (PLUGIN_DIRECTORY / name).read_bytes(), ZIP_DEFLATED, compresslevel=9)
 
         digest = sha256(staged_archive.read_bytes()).hexdigest()
-        staged_checksum.write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
+        staged_checksum.write_text(f"{digest}  {archive.name}\n", encoding="ascii", newline="\n")
         staged_archive.replace(archive)
         staged_checksum.replace(checksum)
     return archive, checksum

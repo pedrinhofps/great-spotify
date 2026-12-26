@@ -6,7 +6,7 @@
   "Icon": "icon",
   "Author": "Great Spotify",
   "Description": "Controles locais do Spotify e mídia MPRIS na Wide Key.",
-  "Version": "1.0.1",
+  "Version": "1.1.0",
   "SDKVersion": 2,
   "CodePath": "run-plugin",
   "CodePathLin": "run-plugin",
