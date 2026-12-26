@@ -1,132 +1,119 @@
-<p align="center"><strong>🇧🇷 Português</strong>　·　<a href="README.en.md">🇺🇸 English</a></p>
+<p align="center"><strong>Português brasileiro</strong>　·　<a href="README.en.md">English</a></p>
 
-<p align="center"><img src="docs/assets/banner.png" width="100%" alt="Great Spotify para Taurilanzi no Linux, com painel de mídia e controles no D200 e D200X"></p>
+<p align="center"><img src="docs/assets/banner.png" width="100%" alt="Great Spotify · Taurilanzi · Windows + Linux · Ulanzi D200X &amp; D200"></p>
 
 <p align="center">
-<a href="CHANGELOG.md"><img src="docs/assets/version.svg" alt="Plugin 1.0.1"></a>
-<img src="docs/assets/platform.svg" alt="Linux · D200 / D200X">
-<img src="docs/assets/runtime.svg" alt="Python 3.10+">
+<a href="docs/RELEASE-1.1.0.md"><img src="docs/assets/version.svg" alt="Great Spotify 1.1.0"></a>
+<img src="docs/assets/platform.svg" alt="Ulanzi D200X + D200">
+<a href="docs/SPOTIFY.md"><img src="docs/assets/runtime.svg" alt="OAuth PKCE"></a>
 <a href="LICENSE"><img src="docs/assets/license.svg" alt="MIT"></a>
 </p>
 
-<p align="center"><strong>Controle o Spotify sem sair do que está fazendo.</strong><br>Onze ações para o Taurilanzi. Veja a faixa na Wide Key, ajuste o volume pelo encoder e deixe uma playlist a uma tecla de distância.</p>
-
-<p align="center"><strong><a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1.zip">↓ Baixar Great Spotify 1.0.1 para Linux</a></strong>　·　<a href="https://github.com/pedrinhofps/great-spotify/releases/latest">Última versão e SHA-256</a></p>
-
-[Instalação](docs/INSTALACAO.md) · [Funcionalidades](#funcionalidades) · [Galeria](#galeria) · [Wide Key](#wide-key) · [Configuração](#configuração) · [Spotify Web API](docs/SPOTIFY.md) · [FAQ](#faq) · [Reportar problema](https://github.com/pedrinhofps/great-spotify/issues/new)
-
-## Funcionalidades
-
-**Comece sem conectar uma conta ao plugin.** Abra o Spotify no computador e adicione Reproduzir / pausar. Oito ações controlam o cliente local via MPRIS, a interface de mídia do Linux. A Wide Key também pode acompanhar outros players.
-
-**Conecte a Web API se precisar de Curtir música ou Playlists.** Confira os [requisitos de acesso e privacidade](docs/SPOTIFY.md) antes de instalar. O áudio continua no player.
-
-### Ícones das ações
-
-Cada ação tem um símbolo próprio no catálogo do Taurilanzi. Os ícones ajudam a identificar a ação antes de atribuí-la a uma tecla ou ao encoder. A aparência dos LCDs continua personalizável.
+<p align="center"><strong>Veja a faixa na Wide Key, ajuste o volume no dial e curta a música com um toque.</strong><br>Onze ações para o Taurilanzi, com ícones lilás e ajustes independentes por tecla.</p>
 
 <p align="center">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/playpause.svg" width="48" alt="Reproduzir / pausar" title="Reproduzir / pausar">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/next.svg" width="48" alt="Próxima faixa" title="Próxima faixa">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/previous.svg" width="48" alt="Faixa anterior" title="Faixa anterior">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/volumeup.svg" width="48" alt="Aumentar volume" title="Aumentar volume">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/volumedown.svg" width="48" alt="Diminuir volume" title="Diminuir volume">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/mute.svg" width="48" alt="Silenciar" title="Silenciar">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/shuffle.svg" width="48" alt="Aleatório" title="Aleatório">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/repeat.svg" width="48" alt="Repetição" title="Repetição">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/like.svg" width="48" alt="Curtir música" title="Curtir música">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/playlist.svg" width="48" alt="Playlists" title="Playlists">
-<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/widekey.svg" width="48" alt="Mídia na Wide Key" title="Mídia na Wide Key">
+<a href="docs/INSTALACAO-WINDOWS.md"><img src="docs/assets/download-windows.svg" alt="Download e instalação · Windows x64 1.1.0"></a>
+<a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1.zip"><img src="docs/assets/download-linux.svg" alt="Baixar · Linux 1.0.1"></a>
 </p>
 
-[As 11 ações no gerenciador](docs/assets/catalog-manager.png) · [Escolher o tipo de tecla](docs/assets/catalog-chooser.png) · [Fim da lista com a Wide Key](docs/assets/catalog-list.png)
+<p align="center"><a href="docs/INSTALACAO-WINDOWS.md">Instalar no Windows</a>　·　<a href="docs/INSTALACAO.md">Instalar no Linux</a>　·　<a href="docs/ATUALIZAR.md">Atualização segura</a>　·　<a href="docs/SPOTIFY.md">Spotify &amp; Client ID</a>　·　<a href="docs/RELEASE-1.1.0.md">Notas da versão</a></p>
 
-## Galeria
+**1.1.0 em avaliação.** O botão Windows abre o guia da candidata. O download Linux continua na versão pública 1.0.1 até a validação em Linux nativo. Quem usa uma Preview Windows precisa [removê-la pelo gerenciador](docs/ATUALIZAR.md) antes de importar a 1.1.0.
 
-*Quadros do renderizador do plugin com músicas fictícias e arte própria. As imagens mostram a saída do software. A interface está em português brasileiro.*
+## Primeira tecla
 
-### 01–03　Reprodução
+Abra o Spotify no computador. No [Taurilanzi](https://github.com/fstechlabs/taurilanzi), importe o ZIP inteiro e escolha a segunda tecla quadrada. Selecione **Great Spotify → Reproduzir / pausar**. A capa muda com a música. O símbolo sobreposto mostra a ação do próximo toque.
 
-![Anterior, pausa durante a reprodução, retomar em pausa e próxima faixa](docs/assets/transport.png)
+**Sem conectar a conta ao plugin**, use os oito controles locais e a Wide Key. O áudio continua no player. **Para Curtir e Playlists**, [conecte sua conta pelo navegador](docs/SPOTIFY.md). O acesso depende das permissões da conta. Iniciar uma playlist pela Web API exige Premium.
 
-A capa acompanha a música. Em **Faixa anterior**, escolha voltar, reiniciar ou decidir pelo tempo já tocado.
+## As 11 ações
 
-### 04–06　Volume e silêncio
+<p align="center">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/playpause.svg" width="46" alt="Reproduzir / pausar" title="Reproduzir / pausar">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/next.svg" width="46" alt="Próxima faixa" title="Próxima faixa">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/previous.svg" width="46" alt="Faixa anterior" title="Faixa anterior">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/volumeup.svg" width="46" alt="Aumentar volume" title="Aumentar volume">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/volumedown.svg" width="46" alt="Diminuir volume" title="Diminuir volume">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/mute.svg" width="46" alt="Silenciar" title="Silenciar">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/shuffle.svg" width="46" alt="Aleatório" title="Aleatório">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/repeat.svg" width="46" alt="Repetição" title="Repetição">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/like.svg" width="46" alt="Curtir música" title="Curtir música">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/playlist.svg" width="46" alt="Playlists" title="Playlists">
+<img src="plugin/io.github.pedrinhofps.greatspotify.sdPlugin/catalog/widekey.svg" width="46" alt="Mídia na Wide Key" title="Mídia na Wide Key">
+</p>
 
-![Aumentar em três pontos, diminuir em oito, som ativo e silenciado](docs/assets/levels.png)
+*Quadros do renderizador e capturas do Property Inspector com arte própria e dados fictícios. A interface do plugin está em português brasileiro.*
 
-Defina passos e limites independentes para cada sentido do encoder. Mostre a barra sempre ou durante o ajuste. Silenciar pode restaurar o nível anterior ou um valor fixo.
+<table>
+<thead><tr><th width="43%">Ações</th><th width="57%">Na tecla</th></tr></thead>
+<tbody>
+<tr>
+<td><strong>01–03 · Reprodução</strong><br>Reproduza, pause ou avance. Ao voltar, escolha entre reiniciar e ir à faixa anterior conforme o tempo tocado.</td>
+<td><img src="docs/assets/transport.png" width="100%" alt="Anterior, pausa sobre capa, retomar e próxima faixa"></td>
+</tr>
+<tr>
+<td><strong>04–06 · Volume</strong><br>Aumente e diminua com passos e limites próprios. Silencie e restaure o nível anterior ou um valor fixo.</td>
+<td><img src="docs/assets/levels.png" width="100%" alt="Aumentar, diminuir, som ativo e silenciado"></td>
+</tr>
+<tr>
+<td><strong>07–08 · Modos</strong><br>Alterne o aleatório e escolha quais modos entram no ciclo de repetição, conforme o player.</td>
+<td><img src="docs/assets/modes.png" width="100%" alt="Aleatório ativo e inativo, repetição desligada, de tudo ou de uma faixa"></td>
+</tr>
+<tr>
+<td><strong>09–10 · Conta Spotify</strong><br>Curta ou descurta com consentimento. Escolha a playlist por lista, link ou URI. Cada toque pede a primeira faixa.</td>
+<td><img src="docs/assets/library.png" width="100%" alt="Salvar, remover, playlist com capa e contagem de faixas"></td>
+</tr>
+</tbody>
+</table>
 
-### 07–08　Aleatório e repetição
+### 11 · Mídia na Wide Key
 
-![Aleatório desligado e ligado, repetição desligada, de tudo e de uma faixa](docs/assets/modes.png)
+Acompanhe o player ativo ou fixe outro, como o navegador. A seleção só afeta o painel de 452 × 196 pixels. As outras teclas continuam controlando o Spotify. Capa, tempos e progresso dependem da fonte.
 
-Veja o modo confirmado pelo player. Se você só usa duas opções de repetição, escolha uma sequência que pule a terceira.
+<p align="center">
+<img src="docs/assets/classic.png" width="48%" alt="Capa à esquerda e tempo decorrido">　<img src="docs/assets/reverse.png" width="48%" alt="Capa à direita com fonte serifada">
+</p>
 
-### 09–10　Biblioteca e playlists
+## Property Inspector
 
-![Adicionar ou remover dos favoritos, playlist com capa e contagem de faixas](docs/assets/library.png)
+Abra **Configurar** na tecla. Em **Reproduzir / pausar**, ajuste o escurecimento da capa e o símbolo. Experimente também cor sólida, gradiente ou uma imagem sua. Personalize a fonte e confira os estados na prévia. Aguarde a confirmação do salvamento antes de fechar.
 
-Com autorização, alterne o estado da música salva. Escolha uma playlist pela lista ou pelo link e confira o dispositivo de reprodução. Cada pressão solicita a primeira faixa. O resultado depende do acesso da conta e do Spotify Connect.
+<p align="center">
+<img src="docs/assets/play-pause-basico.png" width="48%" alt="Capa dinâmica no modo básico">　<img src="docs/assets/play-pause-avancado.png" width="48%" alt="Ajustes avançados em pausa">
+</p>
 
-## Wide Key
+### Encoders da D200X
 
-**11　Mídia na Wide Key** reúne capa, título, artista, barra de progresso e tempos em 452 × 196 pixels. Escolha um player fixo, defina prioridades como `spotify, firefox` ou acompanhe quem está tocando. Essa escolha afeta apenas o painel.
+No Windows, selecione o dial e abra **Press → Add action → Great Spotify**. Escolha uma ação quadrada e defina **Girar à esquerda**, **Girar à direita**, **Apertar** e **Soltar**. Deixe os giros nativos vazios. No Linux, faça as atribuições no próprio host. A D200 não possui encoders.
 
-<img src="docs/assets/classic.png" width="49%" alt="Clássico com capa à esquerda"> <img src="docs/assets/reverse.png" width="49%" alt="Capa à direita e fonte serifada">
-<img src="docs/assets/center.png" width="49%" alt="Texto centralizado"> <img src="docs/assets/compact.png" width="49%" alt="Volume, modos e tempo restante">
+<p align="center">
+<img src="docs/assets/encoder-volume.png" width="48%" alt="Volume com passos de 2 e 5 pontos e limites de 10% e 80%">　<img src="docs/assets/encoder-transport.png" width="48%" alt="Voltar, avançar, reproduzir ou pausar e soltar sem ação">
+</p>
 
-## Configuração
+## Windows × Linux
 
-Abra **Configurar** na tecla. O Property Inspector salva as alterações válidas por atribuição. Experimente Capa dinâmica, Cor sólida, Gradiente ou Imagem personalizada em Reproduzir / pausar.
+| Recurso | Windows x64 | Linux |
+| --- | --- | --- |
+| Requisitos | Taurilanzi com Python integrado. Runtime do plugin incluído. | Python 3.10+, D-Bus e [bibliotecas do sistema](docs/INSTALACAO.md) |
+| Controles e mídia | Sessão de mídia do Windows (GSMTC) | MPRIS |
+| Volume interno | Barra local do Spotify Desktop, experimental | Propriedade de volume do Spotify via MPRIS |
+| Conexão opcional | OAuth PKCE com porta dinâmica e DPAPI do usuário | OAuth PKCE na porta 8765 e Secret Service, inclusive KWallet compatível |
+| Curtir e Playlists | Confirme este computador e uma faixa local verificável | Confira o aparelho de destino para Playlists |
 
-<img src="docs/assets/play-pause-basico.png" width="49%" alt="Básico · prévia com capa dinâmica"> <img src="docs/assets/play-pause-avancado.png" width="49%" alt="Avançado · prévia em pausa">
+**Volume no Windows.** Confirme no Spotify que a saída é este computador. A barra também pode controlar um aparelho remoto via Connect. O plugin não consegue distinguir esse caso. Se a barra sumir ao minimizar a janela, o controle fica indisponível.
 
-<details>
-<summary>Ver ajustes de volume, player, layout, fontes e cores</summary>
-
-<img src="docs/assets/volume.png" width="49%" alt="Passo e limite de volume"> <img src="docs/assets/wide.png" width="49%" alt="Prioridade MPRIS">
-<img src="docs/assets/type.png" width="49%" alt="Layout da Wide Key"> <img src="docs/assets/typography.png" width="49%" alt="Fonte, tamanho e seletores de cor">
-
-</details>
-
-*Capturas do editor real em um D200X virtual.* Use **Personalização compartilhada** para copiar e colar ajustes, transferir JSON com prévia ou reutilizar imagens da biblioteca. Aplique efeitos de capa somente em arte que permita essas alterações.
-
-## Instalação e compatibilidade
-
-1. Confira as [dependências e o guia de instalação](docs/INSTALACAO.md). Baixe o ZIP do plugin em [Releases](https://github.com/pedrinhofps/great-spotify/releases/latest).
-2. No [Taurilanzi](https://github.com/pedrinhofps/taurilanzi), abra **Instalar plugin → Instalar manualmente → Instalar de um arquivo…** e escolha o ZIP intacto.
-3. Escolha uma tecla, abra o catálogo e selecione **Great Spotify → Reproduzir / pausar**.
-
-| Ambiente | Cobertura |
-|---|---|
-| Linux · CachyOS | Python 3.10+, D-Bus, GTK 3 e bibliotecas do sistema. Testes locais em Python e JavaScript. |
-| D200X | Taurilanzi real e dispositivo virtual. Sem validação física desta versão. |
-| D200 | Play/Pause e Wide Key em dispositivo virtual com nome padrão. Sem teste físico desta versão. |
+**Cobertura.** O proprietário confirmou o uso da Preview 5 na D200X física, inclusive Curtir. A D200 foi exercitada virtualmente. A troca direta entre pacotes do novo formato preservou as 16 atribuições de teste no Taurilanzi Windows 2026.1223.2019. A candidata 1.1.0 ainda requer validação física nos dois modelos.
 
 ## FAQ
 
-**Não responde?** Confira se o cliente local está aberto na mesma sessão e publica MPRIS. O navegador pode aparecer na Wide Key sem aceitar os comandos destinados ao Spotify.
+**A prévia aparece, mas o LCD fica vazio?** Use a segunda tecla. A origem (0,0) pode ser ambígua e os dials não recebem imagens. No Linux, mantenha o nome padrão da dock. Para remover títulos duplicados, desative **Mostrar texto** na tecla.
 
-**A prévia aparece, mas a tecla fica sem imagem?** O LCD quadrado depende do nome exato `Ulanzi D200` ou `Ulanzi D200X`. Sufixos, nomes personalizados e a primeira posição da grade podem impedir a imagem. Experimente outra posição. A Wide Key usa a posição horizontal.
+**A Wide Key mostra o navegador, mas as teclas não respondem?** Confira se o Spotify Desktop está aberto e expõe uma sessão de mídia. O painel pode acompanhar o navegador independentemente.
 
-**Sem capa ou com texto duplicado?** Verifique se o player fornece arte. Para remover o título extra do host, desative **Mostrar texto** na tecla. O encoder físico não recebe imagens.
+**Curtir está bloqueado?** Confira o [Client ID, a conta e o consentimento](docs/SPOTIFY.md). No Windows, verifique também o computador e a música identificada. Para erro 5 na atualização, siga a [recuperação](docs/ATUALIZAR.md).
 
-**Preciso reconectar?** Veja [autorização, cofre e erros da API](docs/SPOTIFY.md). Para trocar de versão, siga a [atualização e recuperação](docs/INSTALACAO.md).
+## Desenvolvimento e créditos
 
-## Desenvolvimento
+No Linux, com as dependências do guia, Node.js e AT-SPI, use `bash scripts/test.sh` e `python3 scripts/package.py`. [Laboratório Windows](docs/WINDOWS.md) · [Changelog](CHANGELOG.md) · [Reportar problema](https://github.com/pedrinhofps/great-spotify/issues/new). Remova dados pessoais, identificadores e credenciais antes de anexar exemplos.
 
-Com as dependências do guia, Node.js e AT-SPI, execute na raiz. Os testes usam dados fictícios e D-Bus privado.
-
-```sh
-bash scripts/test.sh
-python3 scripts/package.py
-```
-
-[Histórico](CHANGELOG.md) · [Reportar problema](https://github.com/pedrinhofps/great-spotify/issues/new) — inclua modelo, versões e passos para reproduzir. Remova credenciais, identificadores, caminhos e dados pessoais.
-
-## Licença e créditos
-
-[MIT](LICENSE) · Obrigado aos colaboradores do **MPRIS Now Playing** pelo transporte, pelo suporte MPRIS e pela base do painel. [Atribuições completas](plugin/io.github.pedrinhofps.greatspotify.sdPlugin/THIRD_PARTY_NOTICES.md) · [MPRIS](https://specifications.freedesktop.org/mpris/latest/) · [Taurilanzi](https://github.com/pedrinhofps/taurilanzi)
-
-Projeto independente de pedrinhofps, sem afiliação com Spotify, Ulanzi ou Taurilanzi e sem aprovação oficial dessas organizações.
+[MIT](LICENSE) · [Licenças e créditos do Linux](plugin/io.github.pedrinhofps.greatspotify.sdPlugin/THIRD_PARTY_NOTICES.md). O ZIP Windows inclui as licenças em `THIRD_PARTY_NOTICES.md` e `licenses/`. Agradecemos aos colaboradores do **MPRIS Now Playing** pelo transporte, suporte MPRIS e base do painel. Projeto independente de pedrinhofps, sem afiliação com Spotify, Ulanzi ou Taurilanzi. A licença do código não concede direitos sobre marcas ou conteúdo musical.
