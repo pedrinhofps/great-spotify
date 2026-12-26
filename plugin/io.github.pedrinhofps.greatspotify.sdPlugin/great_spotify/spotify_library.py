@@ -288,6 +288,8 @@ class SpotifyLibrary:
         if uri in self.operations:
             return
         binding = self.identity() if self.identity else None
+        if binding:
+            self.identity.like_issue = ""
         operation = self.operations[uri] = Mutation(self.session.generation, done)
 
         def active():
@@ -300,6 +302,11 @@ class SpotifyLibrary:
             reading = self.readings.get(uri)
             if reading is not None and result is not None:
                 self._observe(reading, result)
+            if binding and binding == self.identity():
+                if state == "unconfirmed":
+                    self.identity.like_issue = "Curtida · A consulta após o envio não confirmou a alteração."
+                elif state == "cancelled":
+                    self.identity.like_issue = "Curtida · Comando cancelado na revalidação antes do envio."
             self._schedule()
             done(state)
             self.on_change()
@@ -322,7 +329,8 @@ class SpotifyLibrary:
                     finish("cancelled")
                     self.sync()
                     return
-                if reply.error in ("invalid_request", "forbidden", "rate_limited", "quota_exceeded", "not_found"):
+                if reply.error in ("invalid_request", "forbidden", "insufficient_scope",
+                                   "rate_limited", "quota_exceeded", "not_found"):
                     finish(library_error(reply.error), reply)
                     return
 

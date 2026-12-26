@@ -8,6 +8,7 @@ from .encoders import EVENTS, GESTURES, Routes, experimental_manifest
 from .runtime import ENCODER, LIKE, PLAYLIST, WIDE, HostSession
 from .scheduling import AsyncScheduler
 from .settings import ACTION_PREFIX, read_settings, VolumeOptions
+from .windows_identity import WRITE_WINDOW
 
 
 OPTION_KEYS = {"previousMode", "restartThresholdSeconds", "volumeStep", "volumeLimit",
@@ -22,6 +23,7 @@ class MediaSession(HostSession):
         self.options = {}
         self.volume_reports = {}
         self.last_rotation_like = None
+        self.waiting_like = None
         super().__init__(declared, *args, **kwargs, on_dial=self._dial)
         if identity:
             identity.listeners.add(self._identity_changed)
@@ -37,9 +39,48 @@ class MediaSession(HostSession):
         return device.int != 0 and str(device) == packet.device
 
     def _identity_changed(self):
-        if self.connected:
-            self._queue_library_update()
-            self._queue_playlist_update()
+        if not self.connected:
+            return
+        self._queue_library_update()
+        self._queue_playlist_update()
+        if not self.waiting_like:
+            return
+        revision, deadline, resume = self.waiting_like
+        if revision == self.identity.revision and self.identity.resolving:
+            return
+        self.waiting_like = None
+        if revision != self.identity.revision or not self.identity():
+            return
+        if self.clock() < deadline:
+            resume()
+        else:
+            self.identity.like_issue = "Curtir · Identificação demorada. O comando expirou sem envio."
+
+    def _toggle_like(self, context, binding, *, valid=None):
+        link = self.identity
+        if not link:
+            return super()._toggle_like(context, binding, valid=valid)
+
+        def current():
+            # O Windows pode já ter anunciado a próxima faixa enquanto a
+            # leitura assíncrona ainda deixa a anterior na tela.
+            return not self.media.metadata_pending and (valid is None or valid())
+
+        if not binding.settings or not self.library.confirmed or not link.request_like_target():
+            return super()._toggle_like(context, binding, valid=current)
+        # Só aguardar a descoberta desta fonte. Nunca transferir a pressão para
+        # outra geração, confirmação do usuário ou atribuição do host.
+        if self.waiting_like and self.clock() < self.waiting_like[1]:
+            return
+        settings = binding.settings
+
+        def resume():
+            if (self.contexts.get(context) is not binding or binding.settings is not settings
+                    or not self.library.confirmed or (valid is not None and not valid())):
+                return
+            super(MediaSession, self)._toggle_like(context, binding, valid=current)
+
+        self.waiting_like = link.revision, self.clock() + WRITE_WINDOW, resume
 
     def _sync_playback(self):
         super()._sync_playback()
@@ -50,6 +91,8 @@ class MediaSession(HostSession):
             return super()._library_target(state)
         if target := self.identity.target(state):
             return "loading", target
+        if self.identity.resolving and state is self.media.state:
+            return "loading", None
         return ("unavailable" if not self.media.available else "unsupported"), None
 
     def _sync_identity(self):
@@ -66,6 +109,8 @@ class MediaSession(HostSession):
             self.identity.sync(bool(wanted))
 
     def _spotify_command(self, context_id, payload):
+        if payload.get("operation") == "revoke-library" and context_id in self.spotify_inspectors:
+            self.waiting_like = None
         if self.identity and payload.get("operation") == "confirm-computer":
             if context_id in self.spotify_inspectors:
                 self.identity.confirm(payload.get("ticket"), payload.get("generation"))
@@ -201,6 +246,7 @@ class MediaSession(HostSession):
         self._sync_playback()
 
     def disconnect(self):
+        self.waiting_like = None
         super().disconnect()
         if self.identity:
             self.identity.listeners.discard(self._identity_changed)

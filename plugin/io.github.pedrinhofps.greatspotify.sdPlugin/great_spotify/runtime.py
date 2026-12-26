@@ -538,14 +538,17 @@ class HostSession:
             return
         self.spotify_local = self.media is not None and self.media.available
         status = {**self.spotify.status(), "mpris": self.spotify_local, "generation": self.spotify.generation}
-        if getattr(self, "identity", None):
-            status["diagnostic"] = self.identity.diagnostic()
-            if self.library.account:
-                status["computer"] = self.identity.status()
+        identity = getattr(self, "identity", None)
+        if identity and self.library.account:
+            status["computer"] = identity.status()
         for context_id in tuple(self.spotify_inspectors):
             connection = status
             if self.library is not None:
                 connection = {**status, **self.library.status()}
+            if identity:
+                action = self.visual_inspectors.get(context_id)
+                scopes = {LIKE: TOGGLE, WIDE: READ}.get(action)
+                connection["diagnostic"] = identity.diagnostic(library_scopes=scopes)
             if not self._emit(self.codec.context_message("sendToPropertyInspector", context_id, {"spotifyConnection": connection})):
                 break
             if self.playlists is not None and self.visual_inspectors.get(context_id) == PLAYLIST:

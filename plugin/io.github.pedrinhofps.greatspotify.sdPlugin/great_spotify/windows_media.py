@@ -86,6 +86,10 @@ class WindowsMedia:
         return self._target is not None and self.state.playback is not Playback.UNAVAILABLE
 
     @property
+    def metadata_pending(self):
+        return self._target is not None and self._target.reading is not None
+
+    @property
     def players(self):
         return frozenset(p.name for p in self._registry.values())
 

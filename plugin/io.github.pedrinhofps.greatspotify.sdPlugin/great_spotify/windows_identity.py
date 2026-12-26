@@ -81,32 +81,44 @@ def _same_text(value, expected):
             and normalize("NFC", value.strip()) == normalize("NFC", expected))
 
 
+def _same_artists(artists, expected):
+    # Conferir a lista completa na ordem da API, sem dividir nomes com pontuação.
+    if not isinstance(artists, list) or not artists:
+        return False
+    names = [a.get("name") if isinstance(a, dict) else None for a in artists]
+    if not all(isinstance(name, str) and name.strip() for name in names):
+        return False
+    return any(_same_text(separator.join(names), expected)
+               for separator in (", ", "; ", " & ", " • ", ",", ";"))
+
+
 def _matches(raw, media, device, *, offset):
     """A URI vem exclusivamente de item. Os textos só podem vetar a operação."""
     state = parse_state(raw)
     local = media.state
     track = local.track
     pos = media.position_us()
-    if not state or not state.track or raw.get("currently_playing_type") != "track":
-        return None, "O Spotify não informou uma música com URI válida."
+    if not state or not isinstance(raw.get("item"), dict):
+        return None, "Reprodução · O Spotify não informou o item atual."
+    item = raw["item"]
+    if raw.get("currently_playing_type") != "track" or item.get("type") != "track":
+        return None, "Reprodução · O item atual não é uma música."
+    if item.get("is_local") is True:
+        return None, "Reprodução · Arquivo local sem suporte a curtidas."
+    if item.get("is_playable") is False or item.get("restrictions"):
+        return None, "Reprodução · Música indisponível ou restrita."
+    if not state.track or item.get("id") != state.track.split(":")[-1] or item.get("is_local") is not False:
+        return None, "Reprodução · Não foi possível confirmar a URI, o ID e a origem da música."
     if state.device != device or not device.local_candidate:
         return None, "O dispositivo da reprodução diverge da lista do Spotify."
     if state.playing is not (local.playback is Playback.PLAYING):
         return None, "O estado de reprodução diverge do Windows."
     if pos is None or state.position is None or abs(pos // 1000 - state.position) > 2000:
         return None, "A posição da música está ausente ou diverge do Windows."
-    item = raw["item"]
-    artists = item.get("artists")
     duration = item.get("duration_ms")
-    if (item.get("id") != state.track.split(":")[-1] or item.get("type") != "track"
-            or item.get("is_local") is not False or item.get("is_playable") is False
-            or item.get("restrictions")):
-        return None, "Música local, restrita ou com identificação inválida."
     if not _same_text(item.get("name"), track.title):
         return None, "O título da música diverge do Windows."
-    if (not isinstance(artists, list) or not artists
-            or not all(isinstance(a, dict) and isinstance(a.get("name"), str) and a["name"].strip() for a in artists)
-            or not _same_text(", ".join(a["name"] for a in artists), track.artist)):
+    if not _same_artists(item.get("artists"), track.artist):
         return None, "Os artistas da música divergem do Windows."
     if not track.duration_us or type(duration) is not int or duration <= 0 or state.position > duration:
         return None, "Duração ou posição da música inválida."
@@ -138,6 +150,9 @@ class LocalIdentity:
         self.listeners = set()
         self.demand = False
         self.revision = 0
+        self.resolving = False
+        self.retry_at = None
+        self.like_issue = ""
         self.alignment = self.followup = None
         self.last_issue = None
 
@@ -164,16 +179,18 @@ class LocalIdentity:
             self.last_issue = issue
             self._notify()
 
-    def diagnostic(self):
+    def diagnostic(self, *, library_scopes=None):
         tokens = self.session.tokens
         if not tokens:
             return ""
-        if self.last_issue and self.last_issue[0] == self.session.generation:
+        if (self.last_issue and self.last_issue[0] == self.session.generation
+                and (not library_scopes or self.last_issue[1] not in ("Catálogo", "Minhas playlists", "Iniciar reprodução"))):
             return self.last_issue[2]
-        missing = SCOPES - tokens.scopes
+        scopes = READ_PLAYER | library_scopes if library_scopes else SCOPES
+        missing = scopes - tokens.scopes
         if missing:
             return "Atualize a autorização. Faltam " + ", ".join(sorted(missing)) + "."
-        return ""
+        return self.like_issue if library_scopes else ""
 
     def _source(self):
         account = self.library.account
@@ -262,6 +279,9 @@ class LocalIdentity:
             self.followup.cancel()
             self.followup = None
         self.key = source
+        self.resolving = bool(source)
+        self.retry_at = None
+        self.like_issue = ""
         if self.pending:
             self.pending.cancel()
         if self.timer:
@@ -272,18 +292,33 @@ class LocalIdentity:
             self.timer = asyncio.get_running_loop().call_later(.15, self._refresh)
         self._notify()
 
+    def request_like_target(self):
+        # Depois das duas leituras desencontradas, o Connect pode alcançar o
+        # Windows antes da próxima consulta periódica. Só reabrir no toque,
+        # com intervalo e sem antecipar tentativas após erros HTTP.
+        if (self.retry_at is not None and self.clock() >= self.retry_at and not self.pending
+                and self.key and self.key == self._source()):
+            self.timer.cancel()
+            self.retry_at = None
+            self.resolving = True
+            self.timer = asyncio.get_running_loop().call_soon(self._refresh, False)
+        return self.resolving
+
     def _refresh(self, retry=True):
         self.timer = None
         if not self.key or self.key != self._source():
             self.sync(self.demand)
             return
         cancel = self.pending = Gio.Cancellable()
+        self.retry_at = None
 
         def received(binding, state, error, detail):
             if self.pending is not cancel:
                 return
             self.pending = None
             self.expires = self.clock() + VALID
+            if binding != self.binding:
+                self.like_issue = ""
             self.offer = self.binding = None
             self.error = {"network": "Sem conexão com a internet.", "timeout": "O Spotify demorou a responder.",
                           "forbidden": "O Spotify recusou o acesso.", "premium": "Spotify Premium necessário.",
@@ -297,9 +332,12 @@ class LocalIdentity:
             self.state = state
             # A troca de faixa no GSMTC pode anteceder a atualização do Connect.
             # Uma única nova leitura, sem repetir mutações nem contornar o Retry-After.
-            if retry and not binding and error == "local":
+            self.resolving = retry and not binding and error == "local"
+            if self.resolving:
                 self.timer = asyncio.get_running_loop().call_later(2, self._refresh, False)
             else:
+                if error == "local":
+                    self.retry_at = self.clock() + 2
                 self.timer = asyncio.get_running_loop().call_later(POLL if binding else 30, self._refresh)
             self._notify()
 
@@ -314,7 +352,7 @@ class LocalIdentity:
             return (source and self._source() == source and revision == self.revision
                     and not cancel.is_cancelled() and self.clock() - started < (WRITE_WINDOW if writing else 7))
 
-        def fail(error, detail="Não foi possível sincronizar a música com o Windows."):
+        def fail(error, detail="Tempo de sincronização esgotado ou faixa alterada no Windows."):
             done(None, None, error or "local", detail)
 
         def listed(result):
@@ -343,7 +381,7 @@ class LocalIdentity:
                     pos, now = self.media.position_us() // 1000, self.clock()
                     if writing:
                         if self.alignment != (binding, drift) or self.clock() >= self.expires:
-                            fail("local")
+                            fail("local", "Revalidação · O alinhamento da duração expirou ou mudou.")
                             return
                     elif previous is None:
                         def again():
@@ -361,11 +399,11 @@ class LocalIdentity:
                         if (previous[:2] != (binding, drift) or elapsed < 1200
                                 or abs(pos - previous[2] - elapsed) > 400
                                 or abs(state.position - previous[3] - elapsed) > 400):
-                            fail("local")
+                            fail("local", "Sincronização · O avanço da faixa nas duas leituras não coincidiu.")
                             return
                         self.alignment = binding, drift
                 elif previous is not None:
-                    fail("local")
+                    fail("local", "Sincronização · A diferença de duração mudou durante a consulta.")
                     return
                 done(binding, state, "", "")
 
