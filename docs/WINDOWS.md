@@ -1,6 +1,6 @@
-# Windows x64 · Preview 2
+# Windows x64 · Preview 3
 
-[Instalação manual, atualização e recuperação](INSTALACAO-WINDOWS.md). O pacote 1.1.0-preview.2 mantém onze ações visíveis e o UUID .encoder oculto. A Wide só admite tela. Os dials e a origem (0,0) continuam sem imagens do plugin. Nunca sobrepor o executável em uso.
+[Instalação manual, atualização e recuperação](INSTALACAO-WINDOWS.md). O pacote 1.1.0-preview.3 mantém onze ações visíveis e o UUID .encoder oculto. A Wide só admite tela. Os dials e a origem (0,0) continuam sem imagens do plugin. Nunca sobrepor o executável em uso.
 
 ## Conta compartilhada
 
@@ -8,19 +8,25 @@ No Windows, o Dashboard permanece com `http://127.0.0.1:8765/callback`. O [contr
 
 Uma WindowsWeb por processo mantém a sessão, o Client ID e a renovação compartilhada. O inspector bloqueia o botão assim que a tentativa começa. A sessão serializa o início e a troca. S256, state, host, GET, caminho e prazo são verificados. Um callback malformado não consome a tentativa. O primeiro retorno válido, a recusa, o cancelamento, um erro ao abrir o navegador ou o prazo de 180 s encerram o listener. A troca também admite cancelamento. O cofre continua em DPAPI no perfil do usuário. Nunca registrar URLs de autorização, cabeçalhos ou códigos.
 
+O inspector recebe o estado da conta ao aparecer, inclusive se o WebView pediu o estado cedo demais. Playlists aguarda a conclusão da atualização da sessão. Curtir e iniciar uma playlist exigem vínculo mesmo nas teclas sem imagem. A capa pode mudar sem invalidar a música. O vínculo continua exigindo um único PC ativo, nome local único, ID válido, faixa conferida e confirmação humana. Outro dispositivo explicitamente inativo e de nome distinto pode ter [ID nulo](https://developer.spotify.com/documentation/web-api/reference/get-a-users-available-devices). A identidade da conta vem de [account_id](https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile).
+
+Em **Conta Spotify**, a mensagem do computador indica divergências locais. A linha de diagnóstico informa permissões ausentes ou a última falha da operação, com código HTTP quando disponível. Só categorias fixas são usadas para a operação e o motivo. A geração da conta delimita a validade do diagnóstico.
+
 ## Volume local
 
 O pacote final inclui a prova experimental solicitada para as teclas e dials. WindowsRuntime usa LocalVolume com um trabalhador MTA e UI Automation. A janela deve ser única, com processo na localização tradicional ou família Store esperada e um único slider de volume habilitado com RangeValue gravável de 0 a 1. Revalida janela, PID, criação e leitura antes da escrita. Consolida giros, tenta um SetValue por lote e exige duas releituras consecutivas. O LCD usa apenas a leitura. Falha descarta giros antigos. O inspector avisa quando não há barra ou a alteração não foi confirmada. Sincronização externa a cada 1,25 s com demanda. Memória local separada. Sem HTTP, Core Audio, foco ou teclado. O usuário precisa confirmar o destino local no Spotify antes de testar. A UIA não comprova o destino Connect.
 
 No cliente 1.3.14.3042 a leitura anterior em segundo plano indicava 20% e SmallChange de 0,1. O pedido de 19% não foi confirmado. Com o cliente minimizado, UI Automation e MSAA não forneceram uma barra de volume identificável com leitura numérica. O incremento anunciado não comprova precisão de escrita. A simulação de um provedor WPF e os dublês de slider não validam o Desktop.
 
-## Regressão da Preview 2
+O giro seleciona a ação e a fila usa a quantidade absoluta de passos. Se a diminuição for menor que o SmallChange informado, a janela inicial do lote passa de 35 para 120 ms. O alvo respeita passo e mínimo configurados. Níveis intermediários não encerram a releitura. Falhas informam valor inicial, alvo, leitura e incremento anunciado quando disponível.
 
-Após [preparar o ambiente](#reprodução), use as tarefas test, synthetic, auth, auth-long, plugin e plugin-smoke em diretório descartável. Execute também `node --test tests/inspector.test.cjs tests/encoder.test.cjs`. O teste de autenticação usa um servidor HTTP em loopback, navegador simulado, dados fictícios e DPAPI real. A prova do ZIP verifica os manifestos, o PE x64, 11 PNGs e a reconexão com perfil temporário. Não instala o plugin nem envia comandos pessoais. O aplicativo real não tem modo de teste offline.
+## Regressão da Preview 3
+
+Após [preparar o ambiente](#reprodução), as tarefas auth, plugin e plugin-smoke usam um diretório descartável. O laboratório de autenticação usa servidor HTTP em loopback, navegador simulado, dados fictícios e DPAPI real. A prova do ZIP verifica os manifestos, o PE x64, 11 PNGs, os estados de conta e volume no inspector e a reconexão com perfil temporário. Não instala o plugin nem envia comandos pessoais. O aplicativo real não tem modo de teste offline.
 
 ## Histórico de laboratório
 
-**As seções 8G, 8F e 8E abaixo descrevem versões anteriores.** Para conta, volume e comandos do laboratório prevalecem as orientações da Preview 2 acima.
+**As seções 8G, 8F e 8E abaixo descrevem versões anteriores.** Para conta, volume e comandos do laboratório prevalecem as orientações da Preview 3 acima.
 
 A distribuição 1.0.1 continua exclusiva do Linux. A 8G.1 introduz um ZIP de desenvolvimento Windows x64, sem publicação ou homologação física. A prova GreatSpotifyProbe continua separada.
 

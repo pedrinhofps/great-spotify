@@ -1,27 +1,27 @@
-# Great Spotify 1.1.0 Windows Preview 2
+# Great Spotify 1.1.0 Windows Preview 3
 
-Para uso pessoal no Taurilanzi Windows x64. O login passa a usar uma porta livre. Se já tem um aplicativo no Dashboard, mantenha o Client ID e a URI cadastrada.
+Para uso pessoal no Taurilanzi Windows x64. A atualização mantém a conta no mesmo cofre do Windows. **Não desconecte a conta para atualizar.** Mantenha o Client ID e a URI do Dashboard. O retorno do login continua usando uma porta livre.
 
-**O controle local de volume é experimental.** Aumentar, Diminuir e Silenciar tentam ajustar diretamente a barra do Spotify Desktop por acessibilidade. Sem mixer, volume geral, Web API ou login do plugin. Nenhum passo foi confirmado no aplicativo real. Com o cliente minimizado a barra pode desaparecer.
+**O volume continua experimental.** O plugin usa apenas a barra do Spotify Desktop por acessibilidade. Dispensa login, mixer e Web API para volume. Com o cliente minimizado a barra pode desaparecer.
 
-## Testar no Taurilanzi
+## Conferir as correções após instalar
 
 1. Deixe o Spotify Desktop aberto, com a barra visível, pausado e em volume baixo. Confirme que a saída do Spotify é **este computador**. A barra pode controlar outro dispositivo pelo Connect e o plugin não consegue distinguir esse caso. Não teste com reprodução remota.
-2. Coloque **Diminuir volume** em uma tecla fora da origem, com passo 10 e mínimo 0. Se estiver em 20%, pressione uma vez e observe se a barra vai para 10%. Espere dois segundos. Se funcionar, confira também os passos 5 e 1 separadamente. Volte ao volume inicial pela barra após cada tentativa.
-3. Para o encoder, em **Press** escolha **Silenciar** e use **Completar volume e mudo**. Confira os dois sentidos e a pressão antes de girar. O mudo solicita zero. A restauração usa o último valor positivo observado antes do zero ou o valor fixo configurado.
-4. O inspector mostra o nível relido ou o aviso de falha. Se a barra não se mover, não insista em giros. Confira o nível manualmente antes de retomar a reprodução. Não há restauração automática ao sair.
+2. Confira o passo e o mínimo em **Diminuir volume**. Por exemplo, com mínimo 0 e passo 10, um toque em 20% deve levar a 10%. Espere dois segundos. Confira o giro à esquerda e a volta à direita com os respectivos passos. Se falhar, anote a mensagem sobre envio, alvo e leitura da barra. Não insista nos giros. Confira o volume antes de retomar a reprodução.
+3. Abra **Conta Spotify** em **Curtir música** ou **Playlists**. Com uma música tocando no PC, verifique o vínculo e as permissões abaixo. Se desejar alterar a biblioteca e a reprodução, confira Curtir e Descurtir com o indicador da Wide Key habilitado e o início de uma playlist selecionada.
+4. Se houver falha, anote apenas a ação e a mensagem de bloqueio, permissão ou HTTP. A mensagem de volume fica no inspector da tecla ou do dial. As falhas de conta aparecem em **Conta Spotify**. Evite capturas do painel, nomes, Client ID e URLs de autorização.
 
 Pacote de desenvolvimento sem assinatura digital. O executável foi testado em ambiente isolado com host simulado. As orientações de importação vêm dos ensaios da Preview 1 no Taurilanzi 2026.1223.2019. O D200X físico e o login com conta real ainda não foram validados nesta versão.
 
 ## Instalar
 
 1. Guarde uma cópia do seu perfil e do instalador anterior. Se o Great Spotify já aparece em **Plugins**, siga primeiro o procedimento de atualização abaixo.
-2. Em **Plugins → Install plugin → Install by hand → Install from a file…**, escolha `Great-Spotify-1.1.0-preview.2-Windows-x64.zip` diretamente. Confira a origem e confirme a importação. Não extraia o arquivo. O pacote inclui o executável e o runtime.
+2. Em **Plugins → Install plugin → Install by hand → Install from a file…**, escolha `Great-Spotify-1.1.0-preview.3-Windows-x64.zip` diretamente. Confira a origem e confirme a importação. Não extraia o arquivo. O pacote inclui o executável e o runtime.
 3. Aguarde **Great Spotify → Running**. Abra o Spotify no PC. Para começar, use **Reproduzir / pausar** em uma tecla quadrada diferente da primeira, pois a posição (0,0) fica sem imagem dinâmica por segurança. Escolha **Mídia na Wide Key** para a faixa horizontal.
 
-SHA-256 do ZIP de 42.801.674 bytes
+SHA-256 do ZIP de 42.805.581 bytes
 
-`de16922c98d46d6122012c7c6c5a392ca7bcbd20de37e0708ad036420f63d7ce`
+`d55171e3c689c4243b1443f2fd32405dfc9e213688adc78d9c53ac86bbad7f79`
 
 ## Configurar o D200X
 
@@ -31,7 +31,9 @@ O seletor de método de volume foi removido. Perfis antigos conservam passos, li
 
 Qualquer uma das dez ações quadradas abre o editor de movimentos quando atribuída ao dial. Confira as quatro linhas antes de usar. O nome escolhido em Press identifica a entrada no catálogo. As linhas determinam os comandos. O host admite apenas um plugin por dial. Mapas da ação experimental **Encoder do Spotify** continuam editáveis nas atribuições antigas.
 
-## Conectar o Spotify
+## Conferir a conta e o computador
+
+Se a conta já aparece conectada, siga diretamente para o passo 3. Use **Atualizar autorização** apenas se faltarem permissões. A confirmação do computador e a permissão de escrita na biblioteca são independentes do login.
 
 1. No [Dashboard do Spotify](https://developer.spotify.com/dashboard), crie ou abra seu aplicativo com Web API. Salve a URI exata `http://127.0.0.1:8765/callback`. Copie apenas o **Client ID**.
 2. Abra **Conta Spotify** no inspector de **Curtir música** ou **Playlists**. Confira o Client ID ou cole-o se estiver vazio e clique em **Conectar conta Spotify**. Autorize no navegador e volte ao inspector. A conexão é compartilhada. Se a conta já estiver conectada, não é preciso autorizar novamente. O plugin usa [PKCE S256](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) e protege os tokens persistentes com DPAPI do usuário Windows.
@@ -51,7 +53,7 @@ A reprodução de playlists pode exigir Premium. O indicador de curtida depende 
 ## Atualizar ou recuperar
 
 1. Feche o inspector. No gerenciador do Taurilanzi, abra apenas **Great Spotify → Remove → Remove the plugin?**. O gerenciador desta versão não oferece Parar. **Restart** relança o processo.
-2. Aguarde a remoção da entrada e verifique se `GreatSpotify.exe` terminou no Gerenciador de Tarefas. Importe o novo ZIP pelo caminho acima. Atribuições e configurações foram preservadas no ensaio da Preview 1. A troca para a Preview 2 não foi ensaiada no host real. Confira os ajustes antes de usar.
+2. Aguarde a remoção da entrada e verifique se `GreatSpotify.exe` terminou no Gerenciador de Tarefas. Importe o novo ZIP pelo caminho acima. Atribuições e configurações foram preservadas no ensaio da Preview 1. A troca para a Preview 3 não foi ensaiada no host real. Confira os ajustes antes de usar.
 3. **Não importe por cima do executável em uso.** O host pode apagar arquivos antes de encontrar o bloqueio do Windows. Se ocorrer erro 5, não tente sobrepor outra vez. Saia completamente do Taurilanzi, inclusive da bandeja. Aguarde o encerramento do processo, reabra o host, remova a entrada restante pelo gerenciador e importe o ZIP íntegro. Se a entrada sumiu, faça a instalação limpa. Se persistir, preserve os arquivos e registre o erro. Evite apagar perfis ou `%LOCALAPPDATA%\Great Spotify`.
 4. Para voltar, remova a Preview pelo mesmo procedimento e importe o ZIP Windows anterior compatível, se tiver um. Não use o pacote Linux no Windows.
 

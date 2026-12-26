@@ -19,7 +19,7 @@ DEVICE = "00000000-0000-4000-8000-00000000d200"
 
 
 async def exercise(directory, root):
-    from windows_display_lab import dock, placement
+    from windows_display_lab import dock, event, placement
 
     path, = directory.glob("*.zip")
     digest = sha256(path.read_bytes()).hexdigest()
@@ -59,8 +59,26 @@ async def exercise(directory, root):
         dial["payload"]["controller"] = "Encoder"
         await ws.send(json.dumps(dial))
         await ws.send(json.dumps(dock(DEVICE, "Minha mesa")))
-        while set(images) != expected:
+        # Simular a abertura do WebView antes de o host anunciar o inspector.
+        # O perfil descartável nunca autoriza uma conta ou um comando.
+        await ws.send(json.dumps(event("playlist", "playlist", "sendToPlugin", device=DEVICE,
+                                       command="spotify-connection", operation="status")))
+        for name in ("playlist", "volumedown"):
+            await ws.send(json.dumps(event(name, name, "propertyInspectorDidAppear", device=DEVICE)))
+        account_ready = volume_ready = False
+        while set(images) != expected or not (account_ready and volume_ready):
             packet = json.loads(await asyncio.wait_for(ws.recv(), 5))
+            if packet["event"] == "sendToPropertyInspector":
+                payload = packet["payload"]
+                if status := payload.get("spotifyConnection"):
+                    assert packet["context"] == "playlist"
+                    assert not status["connected"] and not status["scopes"] and not status["clientId"]
+                    assert status["redirectUri"] == "http://127.0.0.1:8765/callback"
+                    account_ready = status["state"] == "disconnected" and status["diagnostic"] == ""
+                if "localVolume" in payload:
+                    assert packet["context"] == "volumedown"
+                    volume_ready = bool(payload["localVolume"])
+                continue
             assert packet["event"] == "setImage" and packet["context"] in expected
             name = packet["context"]
             png = base64.b64decode(packet["payload"]["image"].split(",")[1], validate=True)
@@ -84,7 +102,7 @@ async def exercise(directory, root):
                 await process.wait()
     # A reprodução local pode mudar entre os registros.
     assert result == 0 and len(rounds) == 2 and rounds[0].keys() == rounds[1].keys()
-    print("11 PNGs por registro, reconexão e saída normal. SHA-256", digest)
+    print("11 PNGs por registro, conta e volume no inspector, reconexão e saída normal. SHA-256", digest)
 
 
 if __name__ == "__main__":
