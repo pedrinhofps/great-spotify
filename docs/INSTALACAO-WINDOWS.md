@@ -10,9 +10,9 @@ Use o [Taurilanzi para Ulanzi](https://github.com/fstechlabs/taurilanzi/releases
 
 ## 1 · Baixe e confira o ZIP
 
-Abra a [versão Windows 1.0.1](https://github.com/pedrinhofps/great-spotify/releases/tag/windows-v1.0.1). Leia os [limites de acesso e privacidade](SPOTIFY.md) e as [notas da versão](RELEASE-Windows-1.0.1.md).
+Abra a [versão Windows 1.0.1](https://github.com/pedrinhofps/great-spotify/releases/tag/v1.0.1). Leia os [limites de acesso e privacidade](SPOTIFY.md) e as [notas da versão](RELEASE-Windows-1.0.1.md).
 
-Salve [Great-Spotify-1.0.1-Windows-x64.zip](https://github.com/pedrinhofps/great-spotify/releases/download/windows-v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip) e o [arquivo SHA-256](https://github.com/pedrinhofps/great-spotify/releases/download/windows-v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip.sha256) na mesma pasta. Abra o PowerShell nessa pasta e execute
+Salve [Great-Spotify-1.0.1-Windows-x64.zip](https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip) e o [arquivo SHA-256](https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip.sha256) na mesma pasta. Abra o PowerShell nessa pasta e execute
 
 ```powershell
 $zip = 'Great-Spotify-1.0.1-Windows-x64.zip'

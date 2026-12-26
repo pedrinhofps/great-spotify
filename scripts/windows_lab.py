@@ -29,6 +29,7 @@ WHEELS = {
 
 def prepare(base, cache):
     from windows_licenses import record_package
+    from windows_tiff import rebuild
 
     base.mkdir(parents=True, exist_ok=False)
     if not str(base).isascii():
@@ -44,6 +45,7 @@ def prepare(base, cache):
         src = cache / name if cache else None
         if not src or not src.is_file():
             src = pool / name
+        if not src.is_file():
             subprocess.run([system / "curl.exe", "--proto", "=https", "--retry", "2",
                             "-fsSL", url, "-o", src], check=True)
         if hashlib.sha256(src.read_bytes()).hexdigest() != sha:
@@ -58,6 +60,7 @@ def prepare(base, cache):
             record_package(provenance, archive, system / "tar.exe", LOCK["msys2"])
             subprocess.run([system / "tar.exe", "-xf", archive, "--exclude=*.a", "--exclude=*.h",
                             "--exclude=*.pyc", "--exclude=*.mo", "ucrt64/"], cwd=base, check=True)
+    rebuild(base, fetch, provenance, LOCK)
     (base / "provenance.json").write_text(json.dumps(provenance), encoding="utf8")
     for package, digest in WHEELS.items():
         name = package + ("-py3-none-any.whl" if package.startswith("h11-") else "-py2.py3-none-any.whl")

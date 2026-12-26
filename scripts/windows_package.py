@@ -37,8 +37,6 @@ def version_resource(version, name):
 
 
 def build(base, bundle, python, run, qa):
-    from windows_licenses import add_notices
-
     scripts = Path(__file__).resolve().parent
     name = "GreatSpotifyQA" if qa else "GreatSpotify"
     dest = base / name
@@ -77,7 +75,13 @@ def build(base, bundle, python, run, qa):
         "--version-file", resource,
         "--additional-hooks-dir", scripts / "windows_hooks",
         "--name", name, "--paths", bundle, *flags, "--distpath", dest, entry, cwd=dest)
-    app = dest / name
+    write_archive(base, bundle, dest / name, data, dest, version, qa)
+
+
+def write_archive(base, bundle, app, data, dest, version, qa):
+    """Empacotar o onedir compilado e os avisos sem alterar os binários."""
+    from windows_licenses import add_notices
+
     archive = dest / f"Great-Spotify-{version}-Windows-x64.zip"
     with ZipFile(archive, "x", ZIP_DEFLATED, compresslevel=9) as z:
         def add(file, relative):

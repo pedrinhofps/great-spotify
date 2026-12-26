@@ -50,13 +50,11 @@ def add_notices(z, bundle, base, app):
             owner = index["files"][digest]  # Recusar binário sem origem conhecida.
             used.add(owner)
         files[path.relative_to(app).as_posix()] = {"package": owner, "sha256": digest}
+    if "jbigkit" in used or any("libjbig" in name.lower() for name in files):
+        raise ValueError("Runtime com JBIG-KIT. Prepare um novo ambiente Windows.")
     packages = {}
     for name in sorted(used):
-        record = packages[name] = index["packages"][name]
-        if name == "jbigkit" and record["version"] == "2.2-1":
-            # Preservar o rótulo do pacote e distinguir a licença dos fontes da DLL.
-            record["library_license"] = "GPL-2.0-or-later"
-            record["source_sha256"] = "e178cb1bc49ff50d9a8d4040b61f9a4784baf0b25618e8a3a03c09b83f42c0cb"
+        packages[name] = index["packages"][name]
         folder = licenses / ("python3.14" if name == "python" else name)
         texts = sorted(path for path in folder.rglob("*") if path.is_file())
         if not texts:
@@ -65,6 +63,7 @@ def add_notices(z, bundle, base, app):
             z.write(path, root + "ucrt64/" + name + "/" + path.relative_to(
                 folder if path.is_relative_to(folder) else extra).as_posix())
     z.write(extra / "COPYING.LGPL", root + "ucrt64/gobject-introspection-runtime/COPYING.LGPL")
+    z.write(extra / "librsvg-rust.txt", root + "ucrt64/librsvg/rust.txt")
     z.write(extra / "win32more.txt", root + "win32more.txt")
     z.write(base / "deps/h11-0.16.0.dist-info/licenses/LICENSE.txt", root + "h11.txt")
     for info in sorted((base / "deps").glob("*.dist-info")):
@@ -79,7 +78,8 @@ def add_notices(z, bundle, base, app):
                             "great_spotify": "Great Spotify", "bootloader and runtime hooks": "pyinstaller"}}
     z.writestr(root + "components.json", json.dumps(inventory, indent=2, sort_keys=True) + "\n")
     original = (bundle / "THIRD_PARTY_NOTICES.md").read_text("utf8")
-    z.writestr(bundle.name + "/THIRD_PARTY_NOTICES.md", """# Great Spotify for Windows x64
+    version = json.loads((bundle / "manifest.json").read_text("utf8"))["Version"]
+    z.writestr(bundle.name + "/THIRD_PARTY_NOTICES.md", f"""# Great Spotify for Windows x64
 
 See LICENSE for Great Spotify and MPRIS Now Playing. Each bundled dependency
 retains its own license. See licenses/components.json for the actual binary
@@ -88,12 +88,17 @@ and _internal/fonts/ for font licenses. The win32more projections use the MIT
 license (https://github.com/ynkdir/py-win32more). The host provides its own
 Python for launch.py. GreatSpotify.exe embeds a separate Python runtime.
 
-GdkPixbuf loads libtiff, which depends on libjbig. JBIG-KIT 2.2
-Copyright 1995-2026 Markus Kuhn (https://www.cl.cam.ac.uk/~mgk25/jbigkit/).
-The headers of libjbig/jbig.c and libjbig/jbig_ar.c allow GPL version 2
-or later. See licenses/ucrt64/jbigkit/COPYING and the MSYS2 source archive
-in licenses/components.json for the upstream sources, build recipe and patch.
-The MIT license for Great Spotify does not cover these libraries.
+LibTIFF is rebuilt from source with JBIG disabled (scripts/windows_tiff.py).
+The LZW code in LibTIFF includes software developed by the University of
+California, Berkeley. See licenses/ucrt64/libtiff/LICENSE.md.
+
+See licenses/ucrt64/librsvg/rust.txt for Rust dependency notices.
+The corresponding sources and build recipes for bundled LGPL libraries
+and the Rust crates (including MPL-2.0 sources used by librsvg)
+are available alongside this package as Great-Spotify-{version}-Windows-sources.zip
+at https://github.com/pedrinhofps/great-spotify/releases/tag/v{version}
+The Windows plugin source and build scripts are tagged windows-v{version}.
+To rebuild the entire application, see docs/WINDOWS.md in that checkout.
 
 Dynamic libraries may be replaced. To rebuild with modified libraries, place
 GreatSpotify.exe and _internal/ alone in a directory, replace the libraries,

@@ -40,6 +40,24 @@ def verify_package(directory, root):
     assert manifest["CodePathWin"] == "launch.py" and manifest["UUID"] == UUID
     assert "MPRIS" not in json.dumps(manifest)
     assert (bundle/"manifest.json").read_bytes() == (bundle/"_internal/manifest.json").read_bytes()
+    inventory = json.loads((bundle / "licenses/components.json").read_text("utf8"))
+    assert "jbigkit" not in inventory["components"]
+    assert inventory["components"]["libtiff"]["jbig"] is False
+    assert (bundle / "licenses/ucrt64/librsvg/rust.txt").is_file()
+    assert all(path.relative_to(bundle).as_posix() in inventory["runtime"]
+               for path in bundle.rglob("*") if path.suffix.lower() in (".exe", ".dll", ".pyd"))
+    for relative, record in inventory["runtime"].items():
+        path = bundle / relative
+        assert sha256(path.read_bytes()).hexdigest() == record["sha256"]
+        if path.suffix.lower() in (".exe", ".dll", ".pyd"):
+            with pefile.PE(str(path), fast_load=True) as module:
+                assert module.FILE_HEADER.Machine == 0x8664
+                module.parse_data_directories(directories=[
+                    pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"],
+                    pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT"],
+                ])
+                for table in ("DIRECTORY_ENTRY_IMPORT", "DIRECTORY_ENTRY_DELAY_IMPORT"):
+                    assert not any(b"libjbig" in entry.dll.lower() for entry in getattr(module, table, ()))
     exe = bundle / "GreatSpotify.exe"
     binary = exe.read_bytes()
     pe, = struct.unpack_from("<I", binary, 60)

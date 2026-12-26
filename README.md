@@ -12,11 +12,11 @@
 <p align="center"><strong>Veja a faixa na Wide Key, ajuste o volume no dial e curta a música com um toque.</strong><br>Onze ações para o Taurilanzi, com ícones lilás e ajustes independentes por tecla.</p>
 
 <p align="center">
-<a href="https://github.com/pedrinhofps/great-spotify/releases/download/windows-v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip"><img src="docs/assets/download-windows.svg" alt="Baixar · Windows x64 1.0.1"></a>
+<a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip"><img src="docs/assets/download-windows.svg" alt="Baixar · Windows x64 1.0.1"></a>
 <a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1.zip"><img src="docs/assets/download-linux.svg" alt="Baixar · Linux 1.0.1"></a>
 </p>
 
-<p align="center"><a href="https://github.com/pedrinhofps/great-spotify/releases/download/windows-v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip.sha256">SHA-256 · Windows</a>　·　<a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1.zip.sha256">SHA-256 · Linux</a></p>
+<p align="center"><a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip.sha256">SHA-256 · Windows</a>　·　<a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1.zip.sha256">SHA-256 · Linux</a>　·　<a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1-Windows-sources.zip">Fontes das dependências Windows</a></p>
 
 <p align="center"><a href="docs/INSTALACAO-WINDOWS.md">Instalar no Windows</a>　·　<a href="docs/INSTALACAO.md">Instalar no Linux</a>　·　<a href="docs/ATUALIZAR.md">Atualização segura</a>　·　<a href="docs/SPOTIFY.md">Spotify &amp; Client ID</a>　·　<a href="docs/RELEASE-Windows-1.0.1.md">Notas da versão</a></p>
 
@@ -116,7 +116,7 @@ No Windows, selecione o dial e abra **Press → Add action → Great Spotify**. 
 
 ## Desenvolvimento e créditos
 
-A tag `windows-v1.0.1` identifica o código Windows. Para reproduzir o pacote Linux publicado, use a tag original `v1.0.1`.
+A tag [`windows-v1.0.1`](https://github.com/pedrinhofps/great-spotify/tree/windows-v1.0.1) identifica o código Windows. Para reproduzir o pacote Linux publicado, use a tag original [`v1.0.1`](https://github.com/pedrinhofps/great-spotify/tree/v1.0.1).
 
 No Linux, com as dependências do guia, Node.js e AT-SPI, use `bash scripts/test.sh` e `python3 scripts/package.py`. [Laboratório Windows](docs/WINDOWS.md) · [Changelog](CHANGELOG.md) · [Reportar problema](https://github.com/pedrinhofps/great-spotify/issues/new). Remova dados pessoais, identificadores e credenciais antes de anexar exemplos.
 
