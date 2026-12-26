@@ -181,6 +181,7 @@ async def exercise(ws, runtime, server, report, long):
             packet = json.loads(line)
             data = packet.get("payload", {})
             if packet["event"] == "setImage":
+                report["images"] = report.get("images", 0) + 1
                 frames[packet["context"]] = data["image"]
             if "spotifyConnection" in data:
                 status.clear()
@@ -238,12 +239,14 @@ async def exercise(ws, runtime, server, report, long):
             # Curtir e Wide em conjunto, sem uma segunda escrita ou leitor.
             before = server.requests.copy()
             old_like = frames["like"]
+            images = report["images"]
             server.likes = True
             start = clock()
             cpu = time.process_time()
             await asyncio.sleep(62)
             report["active_cpu_s"] = round(time.process_time() - cpu, 4)
             report["active_ms"] = elapsed(start)
+            report["active_images"] = report["images"] - images
             report["active"] = resources()
             delta = server.requests - before
             report["active_requests"] = dict(delta)
@@ -263,12 +266,14 @@ async def exercise(ws, runtime, server, report, long):
         for name in list(frames):
             await send(event(name, name, "willDisappear"))
         await until(lambda: not web.identity.demand and not runtime.artwork._jobs)
+        images = report["images"]
         before = server.requests.copy()
         cpu = time.process_time()
         await asyncio.sleep(62 if long else 1)
         report["idle_cpu_s"] = round(time.process_time() - cpu, 4)
         report["idle"] = resources()
         report["idle_requests"] = sum((server.requests - before).values())
+        report["idle_images"] = report["images"] - images
         require(before == server.requests and not web.api.active and not web.api.pending
                 and not web.http.tasks and not server.active and not server.failures)
     finally:

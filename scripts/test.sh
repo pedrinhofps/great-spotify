@@ -9,4 +9,4 @@ export XDG_CACHE_HOME="$lab/cache" XDG_STATE_HOME="$lab/state" PYTHONDONTWRITEBY
 unset DISPLAY WAYLAND_DISPLAY AT_SPI_BUS_ADDRESS
 dbus-run-session -- "$bundle/run-plugin" --diagnostico
 PYTHONPATH="$bundle:tests" dbus-run-session -- /usr/bin/python3 -B -m unittest discover -s tests
-dbus-run-session -- "${NODE:-node}" --test --test-reporter=tap tests/inspector.test.cjs
+dbus-run-session -- "${NODE:-node}" --test --test-reporter=tap tests/inspector.test.cjs tests/encoder.test.cjs
