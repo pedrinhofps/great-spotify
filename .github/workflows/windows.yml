@@ -2,6 +2,11 @@ name: Windows
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      packaging_only:
+        description: Validar somente a prova gráfica e o pacote Windows
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -16,17 +21,27 @@ jobs:
           GIT_CONFIG_VALUE_0: "false"
         with:
           persist-credentials: false
+      - name: Selecionar o volume para a prova em caminho Unicode
+        shell: pwsh
+        run: |
+          # O Fontconfig precisa de um alias ASCII para caminhos Unicode.
+          # O disco temporário do runner pode estar sem nomes curtos NTFS.
+          fsutil 8dot3name query (Split-Path -Qualifier $env:RUNNER_TEMP)
+          fsutil 8dot3name query $env:SystemDrive
+          "GS_LAB=$env:SystemDrive\gs-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_ENV
       - name: Preparar ambiente local
-        run: python scripts/windows_lab.py prepare "$env:RUNNER_TEMP/gs"
+        run: python scripts/windows_lab.py prepare "$env:GS_LAB"
       - name: Unidade, renderização e host simulado
-        run: python scripts/windows_lab.py test "$env:RUNNER_TEMP/gs"
+        if: ${{ !inputs.packaging_only }}
+        run: python scripts/windows_lab.py test "$env:GS_LAB"
       - name: Property Inspector
+        if: ${{ !inputs.packaging_only }}
         run: node --test --test-reporter=tap tests/inspector.test.cjs tests/encoder.test.cjs
       - name: Compilar prova sem console
-        run: python scripts/windows_lab.py build "$env:RUNNER_TEMP/gs"
+        run: python scripts/windows_lab.py build "$env:GS_LAB"
       - name: Conferir imagens com PATH mínimo
-        run: python scripts/windows_lab.py probe "$env:RUNNER_TEMP/gs"
+        run: python scripts/windows_lab.py probe "$env:GS_LAB"
       - name: Montar o sdPlugin nativo sem publicar
-        run: python scripts/windows_lab.py plugin "$env:RUNNER_TEMP/gs"
+        run: python scripts/windows_lab.py plugin "$env:GS_LAB"
       - name: Conferir o ZIP com reconexão e perfil descartável
-        run: python scripts/windows_lab.py plugin-smoke "$env:RUNNER_TEMP/gs"
+        run: python scripts/windows_lab.py plugin-smoke "$env:GS_LAB"
