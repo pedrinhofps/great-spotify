@@ -1,8 +1,12 @@
-# Windows x64 · Preview 4
+# Windows x64 · Preview 5
 
-[Instalação manual, atualização e recuperação](INSTALACAO-WINDOWS.md). O pacote 1.1.0-preview.4 mantém onze ações visíveis e o UUID .encoder oculto. A Wide só admite tela. Os dials e a origem (0,0) continuam sem imagens do plugin. Nunca sobrepor o executável em uso.
+[Instalação manual, atualização e recuperação](INSTALACAO-WINDOWS.md). O pacote 1.1.0-preview.5 mantém onze ações visíveis e o UUID .encoder oculto. A Wide só admite tela. Os dials e a origem (0,0) continuam sem imagens do plugin. Nunca sobrepor o executável em uso.
 
-## Curtir e Descurtir na Preview 4
+## Curtir e Descurtir na Preview 5
+
+Na faixa de álbum do ensaio real, o Windows informou 4.999 ms a menos que o Spotify. A Preview 4 exigia uma diferença exata de 5.000 ms e a reprodução em andamento. A faixa estava pausada. A identificação falhou antes de consultar a biblioteca, embora a mesma URI aceitasse inclusão e remoção pela API.
+
+A tolerância normal continua em 1.000 ms. A exceção de cinco segundos admite arredondamento de 1 ms em cada direção e exige álbum e duas leituras independentes da mesma faixa no mesmo computador. A diferença com sinal precisa ser constante. Tocando, as duas posições devem avançar com o tempo. Em pausa, as posições devem coincidir com precisão de 1 ms e permanecer imóveis entre as leituras e na revalidação antes do envio. Mudança de URI, duração ou estado invalida a confirmação.
 
 O [estado de reprodução](https://developer.spotify.com/personal/documentation/web-api/reference/get-information-about-the-users-current-playback) fornece a música em `item`. O vínculo exige URI e ID concordantes. A origem da reprodução, inclusive `context` ausente ou nulo, não limita a biblioteca. O GSMTC fornece a conferência local. Os créditos completos precisam manter a ordem e os nomes, mesmo quando o Windows usa outro separador entre artistas. As conferências de título, álbum, duração e posição continuam ativas.
 
@@ -20,7 +24,7 @@ Uma WindowsWeb por processo mantém a sessão, o Client ID e a renovação compa
 
 O inspector recebe o estado da conta ao aparecer, inclusive se o WebView pediu o estado cedo demais. Playlists aguarda a conclusão da atualização da sessão. Curtir e iniciar uma playlist exigem vínculo mesmo nas teclas sem imagem. A capa pode mudar sem invalidar a música. O vínculo continua exigindo um único PC ativo, nome local único, ID válido, faixa conferida e confirmação humana. Outro dispositivo explicitamente inativo e de nome distinto pode ter [ID nulo](https://developer.spotify.com/documentation/web-api/reference/get-a-users-available-devices). A identidade da conta vem de [account_id](https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile).
 
-Em **Conta Spotify**, a mensagem do computador indica divergências locais. A linha de diagnóstico informa permissões ausentes ou a última falha da operação, com código HTTP quando disponível. Só categorias fixas são usadas para a operação e o motivo. A geração da conta delimita a validade do diagnóstico.
+Em **Conta Spotify**, a mensagem do computador indica divergências locais. O inspector de Curtir informa a identificação da faixa, a permissão de escrita no plugin, o estado da biblioteca e o último envio com código HTTP quando disponível. A consulta posterior conserva o resultado do envio. Permissões ausentes e falhas têm prioridade. As mensagens usam categorias fixas e a geração da conta delimita a validade do diagnóstico.
 
 ## Volume local
 
