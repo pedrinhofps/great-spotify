@@ -1,27 +1,27 @@
-# Great Spotify 1.1.0 Windows Preview 3
+# Great Spotify 1.1.0 Windows Preview 4
 
 Para uso pessoal no Taurilanzi Windows x64. A atualização mantém a conta no mesmo cofre do Windows. **Não desconecte a conta para atualizar.** Mantenha o Client ID e a URI do Dashboard. O retorno do login continua usando uma porta livre.
 
-**O volume continua experimental.** O plugin usa apenas a barra do Spotify Desktop por acessibilidade. Dispensa login, mixer e Web API para volume. Com o cliente minimizado a barra pode desaparecer.
+**O volume continua experimental.** O plugin usa apenas a barra do Spotify Desktop por acessibilidade. Dispensa login, mixer e Web API para volume. Com o cliente minimizado a barra pode desaparecer. Use apenas com a saída neste computador. A barra pode controlar outro dispositivo pelo Connect e o plugin não consegue distinguir esse caso.
 
-## Conferir as correções após instalar
+## Conferir Curtir e Descurtir após instalar
 
-1. Deixe o Spotify Desktop aberto, com a barra visível, pausado e em volume baixo. Confirme que a saída do Spotify é **este computador**. A barra pode controlar outro dispositivo pelo Connect e o plugin não consegue distinguir esse caso. Não teste com reprodução remota.
-2. Confira o passo e o mínimo em **Diminuir volume**. Por exemplo, com mínimo 0 e passo 10, um toque em 20% deve levar a 10%. Espere dois segundos. Confira o giro à esquerda e a volta à direita com os respectivos passos. Se falhar, anote a mensagem sobre envio, alvo e leitura da barra. Não insista nos giros. Confira o volume antes de retomar a reprodução.
-3. Abra **Conta Spotify** em **Curtir música** ou **Playlists**. Com uma música tocando no PC, verifique o vínculo e as permissões abaixo. Se desejar alterar a biblioteca e a reprodução, confira Curtir e Descurtir com o indicador da Wide Key habilitado e o início de uma playlist selecionada.
-4. Se houver falha, anote apenas a ação e a mensagem de bloqueio, permissão ou HTTP. A mensagem de volume fica no inspector da tecla ou do dial. As falhas de conta aparecem em **Conta Spotify**. Evite capturas do painel, nomes, Client ID e URLs de autorização.
+1. No Spotify Desktop, selecione **este computador** como saída. Abra **Curtir música → Conta Spotify** e confira o vínculo e a permissão de escrita na biblioteca. Se já estiverem confirmados, mantenha-os.
+2. Reproduza pela pesquisa uma faixa que esteja fora das suas playlists. Habilite o indicador de curtida da Wide Key. Confira se a tecla e a Wide mostram o mesmo estado da biblioteca.
+3. Se quiser salvar a música, pressione Curtir uma vez e aguarde a atualização no Spotify, na tecla e na Wide. Uma pressão durante a identificação pode aguardar até três segundos. Para desfazer, espere a confirmação antes de pressionar novamente.
+4. Se falhar, confira a biblioteca antes de tentar de novo. Anote apenas a origem da reprodução e a mensagem de bloqueio, permissão, confirmação ou HTTP em **Conta Spotify**. Não compartilhe capturas do painel, nomes, IDs, tokens ou URLs.
 
-Pacote de desenvolvimento sem assinatura digital. O executável foi testado em ambiente isolado com host simulado. As orientações de importação vêm dos ensaios da Preview 1 no Taurilanzi 2026.1223.2019. O D200X físico e o login com conta real ainda não foram validados nesta versão.
+Pacote de desenvolvimento sem assinatura digital. Os módulos do executável foram testados com host e Spotify simulados. As orientações de importação vêm dos ensaios da Preview 1 no Taurilanzi 2026.1223.2019. A Preview 4 ainda precisa de validação no D200X e na conta real.
 
 ## Instalar
 
 1. Guarde uma cópia do seu perfil e do instalador anterior. Se o Great Spotify já aparece em **Plugins**, siga primeiro o procedimento de atualização abaixo.
-2. Em **Plugins → Install plugin → Install by hand → Install from a file…**, escolha `Great-Spotify-1.1.0-preview.3-Windows-x64.zip` diretamente. Confira a origem e confirme a importação. Não extraia o arquivo. O pacote inclui o executável e o runtime.
+2. Em **Plugins → Install plugin → Install by hand → Install from a file…**, escolha `Great-Spotify-1.1.0-preview.4-Windows-x64.zip` diretamente. Confira a origem e confirme a importação. Não extraia o arquivo. O pacote inclui o executável e o runtime.
 3. Aguarde **Great Spotify → Running**. Abra o Spotify no PC. Para começar, use **Reproduzir / pausar** em uma tecla quadrada diferente da primeira, pois a posição (0,0) fica sem imagem dinâmica por segurança. Escolha **Mídia na Wide Key** para a faixa horizontal.
 
-SHA-256 do ZIP de 42.805.581 bytes
+SHA-256 do ZIP de 42.808.612 bytes
 
-`d55171e3c689c4243b1443f2fd32405dfc9e213688adc78d9c53ac86bbad7f79`
+`42de17c4942247e7f1dd5123a69e3304fc3d017586877b685713fc1b5653dc73`
 
 ## Configurar o D200X
 
@@ -53,7 +53,7 @@ A reprodução de playlists pode exigir Premium. O indicador de curtida depende 
 ## Atualizar ou recuperar
 
 1. Feche o inspector. No gerenciador do Taurilanzi, abra apenas **Great Spotify → Remove → Remove the plugin?**. O gerenciador desta versão não oferece Parar. **Restart** relança o processo.
-2. Aguarde a remoção da entrada e verifique se `GreatSpotify.exe` terminou no Gerenciador de Tarefas. Importe o novo ZIP pelo caminho acima. Atribuições e configurações foram preservadas no ensaio da Preview 1. A troca para a Preview 3 não foi ensaiada no host real. Confira os ajustes antes de usar.
+2. Aguarde a remoção da entrada e verifique se `GreatSpotify.exe` terminou no Gerenciador de Tarefas. Importe o novo ZIP pelo caminho acima. Atribuições e configurações foram preservadas no ensaio da Preview 1. A troca para a Preview 4 não foi ensaiada no host real. Confira os ajustes antes de usar.
 3. **Não importe por cima do executável em uso.** O host pode apagar arquivos antes de encontrar o bloqueio do Windows. Se ocorrer erro 5, não tente sobrepor outra vez. Saia completamente do Taurilanzi, inclusive da bandeja. Aguarde o encerramento do processo, reabra o host, remova a entrada restante pelo gerenciador e importe o ZIP íntegro. Se a entrada sumiu, faça a instalação limpa. Se persistir, preserve os arquivos e registre o erro. Evite apagar perfis ou `%LOCALAPPDATA%\Great Spotify`.
 4. Para voltar, remova a Preview pelo mesmo procedimento e importe o ZIP Windows anterior compatível, se tiver um. Não use o pacote Linux no Windows.
 

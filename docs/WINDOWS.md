@@ -1,6 +1,16 @@
-# Windows x64 · Preview 3
+# Windows x64 · Preview 4
 
-[Instalação manual, atualização e recuperação](INSTALACAO-WINDOWS.md). O pacote 1.1.0-preview.3 mantém onze ações visíveis e o UUID .encoder oculto. A Wide só admite tela. Os dials e a origem (0,0) continuam sem imagens do plugin. Nunca sobrepor o executável em uso.
+[Instalação manual, atualização e recuperação](INSTALACAO-WINDOWS.md). O pacote 1.1.0-preview.4 mantém onze ações visíveis e o UUID .encoder oculto. A Wide só admite tela. Os dials e a origem (0,0) continuam sem imagens do plugin. Nunca sobrepor o executável em uso.
+
+## Curtir e Descurtir na Preview 4
+
+O [estado de reprodução](https://developer.spotify.com/personal/documentation/web-api/reference/get-information-about-the-users-current-playback) fornece a música em `item`. O vínculo exige URI e ID concordantes. A origem da reprodução, inclusive `context` ausente ou nulo, não limita a biblioteca. O GSMTC fornece a conferência local. Os créditos completos precisam manter a ordem e os nomes, mesmo quando o Windows usa outro separador entre artistas. As conferências de título, álbum, duração e posição continuam ativas.
+
+Com a conta da biblioteca já confirmada, uma pressão pode aguardar até três segundos pela identificação da mesma faixa. Outra origem, atribuição ou geração invalida a espera. Se as duas leituras anteriores divergiram do Windows, após dois segundos um novo toque pode antecipar a consulta periódica. Uma falha HTTP não libera essa antecipação. A leitura pendente de novos metadados GSMTC bloqueia o envio. O giro continua exigindo o alvo já verificado.
+
+Curtir e a Wide compartilham [a consulta por URI](https://developer.spotify.com/personal/documentation/web-api/reference/check-library-contains). Uma resposta `[false]` permite [salvar](https://developer.spotify.com/personal/documentation/web-api/reference/save-library-items) e `[true]` permite [remover](https://developer.spotify.com/personal/documentation/web-api/reference/remove-library-items). O serviço revalida o vínculo antes da escrita e consulta outra vez após a resposta. O inspector de Curtir verifica os escopos de reprodução e biblioteca. Uma recusa de escopo, uma divergência de identidade e uma alteração sem confirmação têm mensagens diferentes.
+
+Em UCRT64 isolado, `test_windows_like` simula eventos GSMTC, host, conta e transporte HTTP, sem acesso ao Spotify. A prova compara as duas superfícies com cache de playlists vazio, inclui mudança externa e impede escrita se a música mudar até o envio. Uma solicitação já transmitida não pode ser recolhida.
 
 ## Conta compartilhada
 
@@ -26,7 +36,7 @@ Após [preparar o ambiente](#reprodução), as tarefas auth, plugin e plugin-smo
 
 ## Histórico de laboratório
 
-**As seções 8G, 8F e 8E abaixo descrevem versões anteriores.** Para conta, volume e comandos do laboratório prevalecem as orientações da Preview 3 acima.
+**As seções 8G, 8F e 8E abaixo descrevem versões anteriores.** Prevalecem as orientações acima.
 
 A distribuição 1.0.1 continua exclusiva do Linux. A 8G.1 introduz um ZIP de desenvolvimento Windows x64, sem publicação ou homologação física. A prova GreatSpotifyProbe continua separada.
 

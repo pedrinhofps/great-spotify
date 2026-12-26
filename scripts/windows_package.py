@@ -10,14 +10,14 @@ from package import PACKAGE_FILES
 def build(base, bundle, python, run, qa):
     scripts = Path(__file__).resolve().parent
     name = "GreatSpotifyQA" if qa else "GreatSpotify"
-    version = "1.1.0-dev.8g2r.1" if qa else "1.1.0-preview.3"
+    version = "1.1.0-dev.8g2r.1" if qa else "1.1.0-preview.4"
     dest = base / name
     dest.mkdir()
     manifest = json.loads((bundle / "manifest.json").read_text("utf8"))
     manifest.pop("CodePathLin")
     manifest.update(Version=version, OS=[{"Platform": "windows"}],
                     CodePathWin=name+".exe", CodePath=name+".exe",
-                    Description="Great Spotify 1.1.0 Windows Preview 3 · Spotify e mídia local na Wide Key.")
+                    Description="Great Spotify 1.1.0 Windows Preview 4 · Spotify e mídia local na Wide Key.")
     import sys
     sys.path.insert(0, str(bundle))
     from great_spotify.encoders import experimental_manifest
