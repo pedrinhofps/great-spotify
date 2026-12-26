@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import shutil
 import struct
 import sys
 from tempfile import TemporaryDirectory
@@ -33,10 +34,10 @@ async def exercise(directory, root):
         archive.extractall(root)
     bundle = root / (UUID+".sdPlugin")
     manifest = json.loads((bundle/"manifest.json").read_text("utf8"))
-    assert manifest["CodePathWin"] == "GreatSpotify.exe" and manifest["UUID"] == UUID
+    assert manifest["CodePathWin"] == "launch.py" and manifest["UUID"] == UUID
     assert "MPRIS" not in json.dumps(manifest)
     assert (bundle/"manifest.json").read_bytes() == (bundle/"_internal/manifest.json").read_bytes()
-    exe = bundle / manifest["CodePathWin"]
+    exe = bundle / "GreatSpotify.exe"
     binary = exe.read_bytes()
     pe, = struct.unpack_from("<I", binary, 60)
     assert binary[pe:pe+6] == b"PE\x00\x00\x64\x86" and struct.unpack_from("<H", binary, pe+92) == (2,)
@@ -51,6 +52,11 @@ async def exercise(directory, root):
 
     async def host(ws):
         assert json.loads(await ws.recv()) == dict(event="registerPlugin", uuid=UUID)
+        if not rounds:
+            # Reproduzir a ordem do importador no diretório temporário: apagar
+            # o pacote antes de parar o processo. O runtime deve seguir ativo.
+            assert bundle.resolve() == root.resolve() / (UUID + ".sdPlugin")
+            shutil.rmtree(bundle)
         images = {}
         for i, name in enumerate(sorted(expected), 1):
             await ws.send(json.dumps(placement(name, name, i, DEVICE)))
@@ -92,7 +98,8 @@ async def exercise(directory, root):
                APPDATA=str(root), LOCALAPPDATA=str(root), USERPROFILE=str(root))
     async with serve(host, "127.0.0.1", 0, compression=None) as server:
         process = await asyncio.create_subprocess_exec(
-            exe, "-port", str(server.sockets[0].getsockname()[1]), "-pluginUUID", UUID,
+            sys.executable, bundle / manifest["CodePathWin"],
+            "-port", str(server.sockets[0].getsockname()[1]), "-pluginUUID", UUID,
             "-registerEvent", "registerPlugin", "-info", "{}", cwd=bundle, env=env)
         try:
             result = await asyncio.wait_for(process.wait(), 20)
@@ -102,7 +109,7 @@ async def exercise(directory, root):
                 await process.wait()
     # A reprodução local pode mudar entre os registros.
     assert result == 0 and len(rounds) == 2 and rounds[0].keys() == rounds[1].keys()
-    print("11 PNGs por registro, conta e volume no inspector, reconexão e saída normal. SHA-256", digest)
+    print("Pacote liberado, 11 PNGs por registro, conta e volume, reconexão e saída normal. SHA-256", digest)
 
 
 if __name__ == "__main__":
