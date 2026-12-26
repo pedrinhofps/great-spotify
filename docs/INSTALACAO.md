@@ -2,7 +2,7 @@
 
 # Instalar no Linux
 
-**A versão pública Linux continua na 1.0.1.** O ZIP 1.1.0 é uma candidata que aguarda validação em sessão Linux nativa. Confira as [notas de versão](RELEASE-1.1.0.md) e a [atualização segura](ATUALIZAR.md).
+**Linux 1.0.1** usa o [pacote original de `v1.0.1`](https://github.com/pedrinhofps/great-spotify/releases/tag/v1.0.1). Se já está instalado, não é preciso atualizar. Consulte a [atualização segura](ATUALIZAR.md).
 
 ## Antes de começar
 
@@ -26,8 +26,6 @@ unzip -tq Great-Spotify-1.0.1.zip
 ```
 
 Prossiga apenas se o hash conferir e o ZIP estiver íntegro. O checksum é opcional para o importador.
-
-Para avaliar a candidata, substitua o nome do ZIP nos dois comandos por `Great-Spotify-1.1.0-Linux.zip` e use o checksum correspondente. Nesse caso, confira a versão 1.1.0 no gerenciador.
 
 ## 2 · Importe um único arquivo
 

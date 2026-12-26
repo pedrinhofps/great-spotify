@@ -2,7 +2,7 @@
 
 # Install on Linux
 
-**Linux 1.0.1 remains the public release.** The 1.1.0 ZIP is a candidate pending validation in a native Linux session. Review the [release notes](RELEASE-1.1.0.md) and [safe update guide](UPDATE.md).
+**Linux 1.0.1** uses the original [`v1.0.1` release](https://github.com/pedrinhofps/great-spotify/releases/tag/v1.0.1). If it is already installed, no update is needed. See [safe updates](UPDATE.md).
 
 ## Before you begin
 
@@ -26,8 +26,6 @@ unzip -tq Great-Spotify-1.0.1.zip
 ```
 
 Continue only if the checksum matches and the archive passes the integrity check. The importer only needs the ZIP.
-
-If you are testing the candidate, use `Great-Spotify-1.1.0-Linux.zip` and its matching checksum in both commands. Expect 1.1.0 in the manager.
 
 ## 2 · Import one file
 

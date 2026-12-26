@@ -95,7 +95,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(manifest["CodePathLin"], "run-plugin")
         self.assertEqual(manifest["OS"], [{"Platform": "linux"}])
         self.assertEqual(manifest["SDKVersion"], 2)
-        self.assertEqual(manifest["Version"], "1.1.0")
+        self.assertEqual(manifest["Version"], "1.0.1")
         self.assertEqual(len(manifest["Actions"]), 11)
         self.assertEqual(len({action["UUID"] for action in manifest["Actions"]}), 11)
         for action in manifest["Actions"]:
@@ -234,7 +234,7 @@ class FakeHostTests(unittest.TestCase):
         self.receive("sendToPlugin", "tecla", NEXT, command="diagnostico")
         self.assertEqual(self.sent[-1], {
             "event": "sendToPropertyInspector", "context": "tecla",
-            "payload": {"diagnostico": {"versao": "1.1.0", "configuracao": "carregada"}},
+            "payload": {"diagnostico": {"versao": "1.0.1", "configuracao": "carregada"}},
         })
         self.receive("didReceiveSettings", "tecla", settings={"schemaVersion": 999})
         self.receive("sendToPlugin", "tecla", NEXT, command="diagnostico")
@@ -361,7 +361,7 @@ class EnvironmentTests(unittest.TestCase):
             root = Path(directory)
             one, checksum = build(root / "one")
             two, _ = build(root / "two")
-            self.assertEqual(one.name, "Great-Spotify-1.1.0-Linux.zip")
+            self.assertEqual(one.name, "Great-Spotify-1.0.1-Linux.zip")
             self.assertEqual(one.read_bytes(), two.read_bytes())
             self.assertTrue(checksum.read_text().endswith(f"  {one.name}\n"))
             with ZipFile(one) as package:

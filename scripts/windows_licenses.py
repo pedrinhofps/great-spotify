@@ -53,6 +53,10 @@ def add_notices(z, bundle, base, app):
     packages = {}
     for name in sorted(used):
         record = packages[name] = index["packages"][name]
+        if name == "jbigkit" and record["version"] == "2.2-1":
+            # Preservar o rótulo do pacote e distinguir a licença dos fontes da DLL.
+            record["library_license"] = "GPL-2.0-or-later"
+            record["source_sha256"] = "e178cb1bc49ff50d9a8d4040b61f9a4784baf0b25618e8a3a03c09b83f42c0cb"
         folder = licenses / ("python3.14" if name == "python" else name)
         texts = sorted(path for path in folder.rglob("*") if path.is_file())
         if not texts:
@@ -83,6 +87,13 @@ inventory, source links, package versions and hashes, licenses/ for the notices
 and _internal/fonts/ for font licenses. The win32more projections use the MIT
 license (https://github.com/ynkdir/py-win32more). The host provides its own
 Python for launch.py. GreatSpotify.exe embeds a separate Python runtime.
+
+GdkPixbuf loads libtiff, which depends on libjbig. JBIG-KIT 2.2
+Copyright 1995-2026 Markus Kuhn (https://www.cl.cam.ac.uk/~mgk25/jbigkit/).
+The headers of libjbig/jbig.c and libjbig/jbig_ar.c allow GPL version 2
+or later. See licenses/ucrt64/jbigkit/COPYING and the MSYS2 source archive
+in licenses/components.json for the upstream sources, build recipe and patch.
+The MIT license for Great Spotify does not cover these libraries.
 
 Dynamic libraries may be replaced. To rebuild with modified libraries, place
 GreatSpotify.exe and _internal/ alone in a directory, replace the libraries,

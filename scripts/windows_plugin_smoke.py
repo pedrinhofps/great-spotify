@@ -11,6 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+import pefile
 from websockets.asyncio.server import serve
 
 from great_spotify.windows_native import apartment
@@ -19,9 +20,8 @@ UUID = "io.github.pedrinhofps.greatspotify"
 DEVICE = "00000000-0000-4000-8000-00000000d200"
 
 
-async def exercise(directory, root):
-    from windows_display_lab import dock, event, placement
-
+def verify_package(directory, root):
+    """Validar versão e estrutura sem iniciar o host, o plugin ou a descoberta."""
     path, = directory.glob("*.zip")
     digest = sha256(path.read_bytes()).hexdigest()
     if digest != path.with_suffix(".zip.sha256").read_text("ascii").split()[0]:
@@ -34,6 +34,9 @@ async def exercise(directory, root):
         archive.extractall(root)
     bundle = root / (UUID+".sdPlugin")
     manifest = json.loads((bundle/"manifest.json").read_text("utf8"))
+    source = Path(__file__).resolve().parents[1] / "plugin" / bundle.name / "manifest.json"
+    version = json.loads(source.read_text("utf8"))["Version"]
+    assert manifest["Version"] == version and path.name == f"Great-Spotify-{version}-Windows-x64.zip"
     assert manifest["CodePathWin"] == "launch.py" and manifest["UUID"] == UUID
     assert "MPRIS" not in json.dumps(manifest)
     assert (bundle/"manifest.json").read_bytes() == (bundle/"_internal/manifest.json").read_bytes()
@@ -41,6 +44,15 @@ async def exercise(directory, root):
     binary = exe.read_bytes()
     pe, = struct.unpack_from("<I", binary, 60)
     assert binary[pe:pe+6] == b"PE\x00\x00\x64\x86" and struct.unpack_from("<H", binary, pe+92) == (2,)
+    with pefile.PE(data=binary) as image:
+        fixed = image.VS_FIXEDFILEINFO[0]
+        major, minor, patch = map(int, version.split("."))
+        assert fixed.FileVersionMS == fixed.ProductVersionMS == (major << 16 | minor)
+        assert fixed.FileVersionLS == fixed.ProductVersionLS == (patch << 16)
+        strings = next(item for group in image.FileInfo for item in group if item.Key == b"StringFileInfo")
+        fields = strings.StringTable[0].entries
+        assert fields[b"FileVersion"] == fields[b"ProductVersion"] == version.encode()
+        assert fields[b"OriginalFilename"] == exe.name.encode() and fields[b"ProductName"] == b"Great Spotify"
     expected = {a["UUID"].split(".")[-1] for a in manifest["Actions"]}
     assert len(expected) == 12
     assert sum(a.get("VisibleInActionsList", True) for a in manifest["Actions"]) == 11
@@ -48,6 +60,13 @@ async def exercise(directory, root):
     expected.remove("encoder")
     assert manifest["Actions"][-1]["Controllers"] == ["Encoder"]
     assert (bundle/"catalog/encoder.svg").is_file()
+    return bundle, manifest, expected, digest
+
+
+async def exercise(directory, root):
+    from windows_display_lab import dock, event, placement
+
+    bundle, manifest, expected, digest = verify_package(directory, root)
     rounds = []
 
     async def host(ws):

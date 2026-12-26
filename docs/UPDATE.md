@@ -6,15 +6,17 @@ First, back up your profile and keep the old ZIP and checksum. Export key settin
 
 Check the source, operating system, SHA-256 and version of the new ZIP. The importer expects a different version. Close the Property Inspector and let the host finish importing without interruption.
 
-## Windows · from a Preview to 1.1.0
+## Windows · from a Preview to 1.0.1
 
 1. In the Taurilanzi manager, choose **Great Spotify → Remove → Remove the plugin?**. Remove just this plugin. **Restart** starts it again.
 2. Wait for the entry to disappear. Check in Task Manager that `GreatSpotify.exe` has exited.
-3. [Import the whole Windows 1.1.0 ZIP](INSTALL-WINDOWS.md). Wait for **Running**. Check an existing key, your dial mappings and **Conta Spotify**.
+3. [Import the whole Windows 1.0.1 ZIP](INSTALL-WINDOWS.md). Wait for **Running**. Check an existing key, your dial mappings and **Conta Spotify**.
 
 Taurilanzi for Windows 2026.1223.2019 tries to delete installed files before stopping the old process. Windows prevents removal of the running executable or loaded DLLs. Error 5 can occur after other files have already been deleted. This is why removing the Preview once is important.
 
-## Windows · from 1.1.0 onward
+## Windows · from the 1.1.0 candidate to 1.0.1 and future updates
+
+**If the installed package already uses `launch.py`, import 1.0.1 directly.** The number now matches Linux. The [importer](https://github.com/fstechlabs/taurilanzi/blob/9cb107381f91101a743a1bc6e12c9a5fdd5440af/src-tauri/src/plugins/install.rs) accepts the change and the [Taurilanzi 2026.1223.2019 service](https://github.com/fstechlabs/taurilanzi/blob/9cb107381f91101a743a1bc6e12c9a5fdd5440af/src-tauri/src/plugins/service.rs) checks the folder and version for equality. A lower version also triggers a reload. Reimporting the same version in the same folder can leave the plugin stopped. If you already run 1.0.1, skip reinstallation. For Previews or an unknown package format, follow the removal steps above.
 
 The host starts the plugin with its built-in Python. The executable and DLLs run from a local copy identified by its contents, outside the folder the importer replaces. The launcher checks the copy, prepares a new one when needed and attempts to remove older versions. Account data is separate.
 

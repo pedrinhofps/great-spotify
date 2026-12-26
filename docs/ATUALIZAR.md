@@ -6,15 +6,17 @@ Antes da troca, faça uma cópia do perfil e guarde o ZIP anterior com seu check
 
 Confirme a origem, o sistema operacional, o SHA-256 e a versão do novo ZIP. O importador espera uma versão diferente. Feche o Property Inspector e aguarde o fim da importação sem interromper o host.
 
-## Windows · de uma Preview para a 1.1.0
+## Windows · de uma Preview para a 1.0.1
 
 1. No gerenciador do Taurilanzi, abra **Great Spotify → Remove → Remove the plugin?**. Remova apenas esse plugin. **Restart** volta a iniciá-lo.
 2. Espere a entrada desaparecer. No Gerenciador de Tarefas, confira se `GreatSpotify.exe` terminou.
-3. [Importe o ZIP Windows 1.1.0](INSTALACAO-WINDOWS.md) inteiro. Aguarde **Running**. Confira uma tecla já atribuída, os movimentos do dial e **Conta Spotify**.
+3. [Importe o ZIP Windows 1.0.1](INSTALACAO-WINDOWS.md) inteiro. Aguarde **Running**. Confira uma tecla já atribuída, os movimentos do dial e **Conta Spotify**.
 
 O Taurilanzi Windows 2026.1223.2019 tenta apagar arquivos instalados antes de encerrar o processo antigo. O Windows impede a remoção do executável ou das DLLs em uso. O erro 5 pode ocorrer depois da exclusão de outros arquivos. Por isso, a última remoção manual da Preview é importante.
 
-## Windows · a partir da 1.1.0
+## Windows · da candidata 1.1.0 para a 1.0.1 e próximas atualizações
+
+**Se o pacote instalado já usa `launch.py`, importe a 1.0.1 por cima.** A numeração foi alinhada à do Linux. O [importador](https://github.com/fstechlabs/taurilanzi/blob/9cb107381f91101a743a1bc6e12c9a5fdd5440af/src-tauri/src/plugins/install.rs) aceita a troca e o [serviço do Taurilanzi 2026.1223.2019](https://github.com/fstechlabs/taurilanzi/blob/9cb107381f91101a743a1bc6e12c9a5fdd5440af/src-tauri/src/plugins/service.rs) compara pasta e versão por igualdade. Uma versão menor também aciona a recarga. Reimportar a mesma versão na mesma pasta pode deixar o plugin parado. Se já usa a 1.0.1, não é preciso reinstalar. Se a versão instalada for uma Preview ou se houver dúvida sobre o formato, siga a remoção acima.
 
 O host inicia o plugin pelo Python integrado. O executável e as DLLs rodam em uma cópia local identificada pelo conteúdo, fora da pasta substituída pelo importador. O iniciador verifica a cópia, prepara uma nova quando necessário e tenta remover versões antigas. Os dados de conta ficam separados.
 

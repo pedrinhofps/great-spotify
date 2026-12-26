@@ -1,20 +1,40 @@
-# Windows x64 · 1.1.0
+# Great Spotify 1.0.1 · Windows x64
 
 [Instalação manual](INSTALACAO-WINDOWS.md) · [Atualização e recuperação](ATUALIZAR.md) · [Conta Spotify](SPOTIFY.md)
 
-A candidata mantém onze ações visíveis e o UUID `.encoder` oculto. A Wide é um painel. Os dials e a origem (0,0) continuam sem imagens do plugin. O proprietário confirmou a Preview 5 em uma D200X física, inclusive Curtir. A evidência física não se estende automaticamente à candidata.
+A edição Windows mantém onze ações visíveis e o UUID `.encoder` oculto. A Wide é um painel. Os dials e a origem (0,0) continuam sem imagens do plugin. O proprietário confirmou a Preview 5 em uma D200X física, inclusive Curtir. A evidência física não se estende automaticamente à 1.0.1.
 
 ## Execução e atualização
 
-A partir da 1.1.0, o Taurilanzi usa o Python integrado para iniciar `launch.py`. O iniciador confere o conteúdo do runtime e prepara uma cópia versionada em `%LOCALAPPDATA%\Great Spotify\runtime`. O executável e as DLLs permanecem fora da pasta de importação durante o uso. A migração de qualquer Preview continua exigindo remoção pelo gerenciador antes de importar. A substituição dos arquivos pelo host não é transacional.
+Na edição Windows 1.0.1, o Taurilanzi usa o Python integrado para iniciar `launch.py`. O iniciador confere o conteúdo do runtime e prepara uma cópia versionada em `%LOCALAPPDATA%\Great Spotify\runtime`. O executável e as DLLs permanecem fora da pasta de importação durante o uso. A migração de qualquer Preview continua exigindo remoção pelo gerenciador antes de importar. A substituição dos arquivos pelo host não é transacional.
 
 No Taurilanzi Windows 2026.1223.2019 com D200X e D200 virtuais, a tentativa de substituir a Preview 5 em execução reproduziu o erro 5. A sequência 1.1.0 → 1.1.1-lab → 1.1.0 pelo importador dispensou a remoção. Permaneceram 16 atribuições, seus ajustes e o arquivo DPAPI com dados fictícios. A versão intermediária é apenas de laboratório. O resultado não comprova a restauração de uma conta pessoal nem o comportamento de outros hosts.
 
 O ZIP inclui os avisos em `THIRD_PARTY_NOTICES.md`, as licenças e o inventário em `licenses/components.json`. Para testar uma biblioteca modificada em cópia própria, siga as instruções de regeneração do iniciador nesses avisos. O histórico de laboratório abaixo registra decisões e limitações de builds anteriores. Para instalação e recuperação, use os guias atuais.
 
-### Distribuição da candidata
+### Empacotamento da 1.0.1
 
-O inventário associa as DLLs, extensões Python, typelibs e fontes aos pacotes de origem. Os hashes dos arquivos MSYS2 vêm dos índices dos pacotes verificados no preparo. O plugin só entrega decodificadores GdkPixbuf para PNG, JPEG e WebP. O SVG usa librsvg. Mesmo sem decodificador TIFF separado, a biblioteca GdkPixbuf deste ambiente importa libtiff, que importa libjbig. O pacote MSYS2 de [JBIG-KIT](https://www.cl.cam.ac.uk/~mgk25/jbigkit/) declara GPL-2.0. Antes da distribuição pública, revisar a compatibilidade das licenças e a disponibilização do código correspondente, inclusive das dependências indiretas. A licença MIT do plugin cobre apenas código e arte próprios ou já licenciados sob MIT.
+O código Windows corresponde a `windows-v1.0.1`. Para reproduzir o Linux já publicado, use a tag original `v1.0.1`. As duas edições usam o mesmo número e têm arquivos próprios.
+
+Em um diretório novo, siga os requisitos de [reprodução](#reprodução) e execute na raiz do repositório
+
+```powershell
+$lab = Join-Path $env:TEMP ("gs-" + [guid]::NewGuid())
+python scripts/windows_lab.py prepare $lab
+python scripts/windows_lab.py plugin $lab
+```
+
+O campo `Version` do manifesto define o nome `Great-Spotify-1.0.1-Windows-x64.zip`, os dois manifestos Windows, a versão informada ao inspector e os campos de arquivo e produto do PE. O empacotador cria o ZIP e o checksum em `$lab/GreatSpotify`. A tarefa `plugin-smoke` confere esses dados e executa o plugin com host simulado e descoberta nativa. Para conferir só os arquivos, use `verify_package` de `scripts/windows_plugin_smoke.py` no ambiente UCRT64 com diretório de extração descartável.
+
+O importador da versão de referência permite substituir diretamente a candidata 1.1.0 com `launch.py` pela 1.0.1. O serviço compara a pasta e a versão por igualdade. A troca de cache foi simulada com os dois ZIPs, sem reinstalar no host. Consulte [atualização e recuperação](ATUALIZAR.md) antes de migrar.
+
+### Redistribuição do runtime
+
+A licença MIT do projeto cobre o código próprio e as contribuições sob MIT. O ZIP registra 52 componentes e 131 arquivos de runtime em `licenses/components.json`. Os dados MSYS2 vêm dos índices dos pacotes conferidos no preparo. A licença do pacote pode abranger mais arquivos que os incluídos no ZIP.
+
+- **JBIG-KIT 2.2-1** — os decodificadores raster selecionados são PNG, JPEG e WebP. Mesmo assim, `libgdk_pixbuf-2.0-0.dll` importa `libtiff-6.dll`, que importa `libjbig-0.dll` e `libLerc.dll`. Retirar a DLL isoladamente quebra a carga. O [pacote de fontes MSYS2](https://repo.msys2.org/mingw/sources/mingw-w64-jbigkit-2.2-1.src.tar.zst) contém a receita, o patch de biblioteca compartilhada e os [fontes originais](https://www.cl.cam.ac.uk/~mgk25/jbigkit/). Os cabeçalhos de `libjbig/jbig.c` e `libjbig/jbig_ar.c` permitem GPL-2.0-or-later. O inventário distingue essa permissão do rótulo GPL-2.0 do pacote.
+- **Outras bibliotecas** — o ZIP inclui libintl sob LGPL e liblzma sob 0BSD. Inclui as exceções do GCC e do bootloader PyInstaller, as licenças do Python e das fontes tipográficas, além dos avisos das demais bibliotecas. A substituição das DLLs e a regeneração de `launch.py` estão descritas em `THIRD_PARTY_NOTICES.md`.
+- **Antes de redistribuir** — os links de origem e os avisos não constituem por si só uma entrega completa dos fontes correspondentes. Disponibilize o código correspondente, as receitas e os patches das bibliotecas abrangidas junto aos binários, incluindo as partes LGPL empacotadas. Confira as condições de substituição e reconstrução da [LGPL 2.1, §§4 e 6](https://spdx.org/licenses/LGPL-2.1-only.html). Para o conjunto ligado a JBIG-KIT, defina condições de distribuição compatíveis com as demais bibliotecas, inclusive LERC e OpenSSL sob Apache-2.0. Considere a [compatibilidade com GPLv3](https://www.apache.org/licenses/GPL-compatibility.html) e as exigências de [código correspondente](https://spdx.org/licenses/GPL-3.0-only.html), ou use uma compilação da libtiff sem JBIG e revalide as importações. A licença MIT do plugin não resolve essa escolha.
 
 ## Histórico de desenvolvimento
 
@@ -58,7 +78,7 @@ Após [preparar o ambiente](#reprodução), as tarefas auth, plugin e plugin-smo
 
 **As seções 8G, 8F e 8E abaixo descrevem versões anteriores.** Prevalecem as orientações acima.
 
-A distribuição 1.0.1 continua exclusiva do Linux. A 8G.1 introduz um ZIP de desenvolvimento Windows x64, sem publicação ou homologação física. A prova GreatSpotifyProbe continua separada.
+Naquela etapa, apenas o Linux tinha distribuição pública 1.0.1. A 8G.1 introduz um ZIP de desenvolvimento Windows x64, sem publicação ou homologação física. A prova GreatSpotifyProbe continua separada.
 
 ## Encoder do Spotify · 8G.2
 

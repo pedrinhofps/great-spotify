@@ -3,7 +3,7 @@
 <p align="center"><img src="docs/assets/banner.png" width="100%" alt="Great Spotify · Taurilanzi · Windows + Linux · Ulanzi D200X &amp; D200"></p>
 
 <p align="center">
-<a href="docs/RELEASE-1.1.0.md"><img src="docs/assets/version.svg" alt="Great Spotify 1.1.0"></a>
+<a href="docs/RELEASE-Windows-1.0.1.md"><img src="docs/assets/version.svg" alt="Great Spotify 1.0.1"></a>
 <img src="docs/assets/platform.svg" alt="Ulanzi D200X + D200">
 <a href="docs/SPOTIFY.md"><img src="docs/assets/runtime.svg" alt="OAuth PKCE"></a>
 <a href="LICENSE"><img src="docs/assets/license.svg" alt="MIT"></a>
@@ -12,13 +12,15 @@
 <p align="center"><strong>Veja a faixa na Wide Key, ajuste o volume no dial e curta a música com um toque.</strong><br>Onze ações para o Taurilanzi, com ícones lilás e ajustes independentes por tecla.</p>
 
 <p align="center">
-<a href="docs/INSTALACAO-WINDOWS.md"><img src="docs/assets/download-windows.svg" alt="Download e instalação · Windows x64 1.1.0"></a>
+<a href="https://github.com/pedrinhofps/great-spotify/releases/download/windows-v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip"><img src="docs/assets/download-windows.svg" alt="Baixar · Windows x64 1.0.1"></a>
 <a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1.zip"><img src="docs/assets/download-linux.svg" alt="Baixar · Linux 1.0.1"></a>
 </p>
 
-<p align="center"><a href="docs/INSTALACAO-WINDOWS.md">Instalar no Windows</a>　·　<a href="docs/INSTALACAO.md">Instalar no Linux</a>　·　<a href="docs/ATUALIZAR.md">Atualização segura</a>　·　<a href="docs/SPOTIFY.md">Spotify &amp; Client ID</a>　·　<a href="docs/RELEASE-1.1.0.md">Notas da versão</a></p>
+<p align="center"><a href="https://github.com/pedrinhofps/great-spotify/releases/download/windows-v1.0.1/Great-Spotify-1.0.1-Windows-x64.zip.sha256">SHA-256 · Windows</a>　·　<a href="https://github.com/pedrinhofps/great-spotify/releases/download/v1.0.1/Great-Spotify-1.0.1.zip.sha256">SHA-256 · Linux</a></p>
 
-**1.1.0 em avaliação.** O botão Windows abre o guia da candidata. O download Linux continua na versão pública 1.0.1 até a validação em Linux nativo. Quem usa uma Preview Windows precisa [removê-la pelo gerenciador](docs/ATUALIZAR.md) antes de importar a 1.1.0.
+<p align="center"><a href="docs/INSTALACAO-WINDOWS.md">Instalar no Windows</a>　·　<a href="docs/INSTALACAO.md">Instalar no Linux</a>　·　<a href="docs/ATUALIZAR.md">Atualização segura</a>　·　<a href="docs/SPOTIFY.md">Spotify &amp; Client ID</a>　·　<a href="docs/RELEASE-Windows-1.0.1.md">Notas da versão</a></p>
+
+**Como instalar** — confira o SHA-256 e importe o ZIP inteiro no Taurilanzi. Se já usa uma Preview no Windows, [remova o plugin pelo gerenciador](docs/ATUALIZAR.md) antes de importar.
 
 ## Primeira tecla
 
@@ -102,7 +104,7 @@ No Windows, selecione o dial e abra **Press → Add action → Great Spotify**. 
 
 **Volume no Windows.** Confirme no Spotify que a saída é este computador. A barra também pode controlar um aparelho remoto via Connect. O plugin não consegue distinguir esse caso. Se a barra sumir ao minimizar a janela, o controle fica indisponível.
 
-**Cobertura.** O proprietário confirmou o uso da Preview 5 na D200X física, inclusive Curtir. A D200 foi exercitada virtualmente. A troca direta entre pacotes do novo formato preservou as 16 atribuições de teste no Taurilanzi Windows 2026.1223.2019. A candidata 1.1.0 ainda requer validação física nos dois modelos.
+**Cobertura.** O proprietário confirmou o uso da Preview 5 na D200X física, inclusive Curtir. A D200 foi exercitada virtualmente. A troca direta entre pacotes do novo formato preservou as 16 atribuições de teste no Taurilanzi Windows 2026.1223.2019. A edição Windows 1.0.1 ainda requer validação física nos dois modelos.
 
 ## FAQ
 
@@ -114,6 +116,8 @@ No Windows, selecione o dial e abra **Press → Add action → Great Spotify**. 
 
 ## Desenvolvimento e créditos
 
+A tag `windows-v1.0.1` identifica o código Windows. Para reproduzir o pacote Linux publicado, use a tag original `v1.0.1`.
+
 No Linux, com as dependências do guia, Node.js e AT-SPI, use `bash scripts/test.sh` e `python3 scripts/package.py`. [Laboratório Windows](docs/WINDOWS.md) · [Changelog](CHANGELOG.md) · [Reportar problema](https://github.com/pedrinhofps/great-spotify/issues/new). Remova dados pessoais, identificadores e credenciais antes de anexar exemplos.
 
-[MIT](LICENSE) · [Licenças e créditos do Linux](plugin/io.github.pedrinhofps.greatspotify.sdPlugin/THIRD_PARTY_NOTICES.md). O ZIP Windows inclui as licenças em `THIRD_PARTY_NOTICES.md` e `licenses/`. Agradecemos aos colaboradores do **MPRIS Now Playing** pelo transporte, suporte MPRIS e base do painel. Projeto independente de pedrinhofps, sem afiliação com Spotify, Ulanzi ou Taurilanzi. A licença do código não concede direitos sobre marcas ou conteúdo musical.
+[Código do plugin · MIT](LICENSE) · [Licenças e créditos do Linux](plugin/io.github.pedrinhofps.greatspotify.sdPlugin/THIRD_PARTY_NOTICES.md). O ZIP Windows inclui as licenças em `THIRD_PARTY_NOTICES.md` e `licenses/`. Agradecemos aos colaboradores do **MPRIS Now Playing** pelo transporte, suporte MPRIS e base do painel. Projeto independente de pedrinhofps, sem afiliação com Spotify, Ulanzi ou Taurilanzi. A licença do código não concede direitos sobre marcas ou conteúdo musical.
