@@ -299,7 +299,8 @@ class WindowsLike(LikeLab):
         self.assertNotIn(self.uri, self.http.reads)
 
     async def test_inspector_reports_scope_and_missing_confirmation(self):
-        self.assertEqual(self.diagnostic(), "")  # Sem escopos de playlist.
+        self.assertIn("Faixa confirmada · Escrita permitida no plugin · Não curtida", self.diagnostic())
+        self.assertNotIn("playlist", self.diagnostic())
         self.http.write_error = "insufficient_scope"
         self.press()
         await self.http.flush()
@@ -314,6 +315,32 @@ class WindowsLike(LikeLab):
         self.assertLessEqual(len(self.diagnostic()), 200)
         self.assertEqual(self.http.writes, [("PUT", self.uri)]*2)
         self.check_display(False)
+
+    async def test_paused_album_with_rounded_desktop_duration(self):
+        await self.track("B", {"type": "album", "uri": "spotify:album:" + "b"*22})
+        self.player.info.PlaybackStatus = 5
+        self.player.time = timeline(position=12, end=199.667, stamp=1)
+        self.player.emit("TimelineProperties")
+        self.http.player.update(is_playing=False, progress_ms=12000)
+        self.http.player["item"]["duration_ms"] = 204666
+        await settle()
+        await self.resolve()
+        self.assertIn("Faixa não confirmada", self.diagnostic())
+        self.assertNotIn(self.uri, self.http.reads)
+        self.assertIsNotNone(self.link.followup)
+        self.press()
+        await until(lambda: self.http.responses)
+        await self.http.flush()
+        self.check_display(True)
+        self.assertIn("Curtida · Último envio · Curtir · HTTP 200", self.diagnostic())
+        self.press()
+        await self.http.flush()
+        self.check_display(False)
+        self.assertIn("Não curtida · Último envio · Descurtir · HTTP 204", self.diagnostic())
+        self.assertNotIn(self.uri, self.diagnostic())
+        self.assertEqual(self.http.writes, [("PUT", self.uri), ("DELETE", self.uri)])
+        await self.track("C")
+        self.assertNotIn("HTTP 204", self.diagnostic())
 
     async def test_complete_credits_in_order(self):
         await self.track("C", artist="Um; Dois", credits=("Um", "Dois"))

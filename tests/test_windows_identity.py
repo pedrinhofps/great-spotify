@@ -190,6 +190,75 @@ class Identity(unittest.IsolatedAsyncioTestCase):
         self.refresh()
         self.assertEqual(playlists.status("panel", options), "inactive")
 
+    def offset_track(self, drift, *, playing):
+        f = self.f
+        f.item.update(duration_ms=199667 + drift, album={"name": "Exemplo"})
+        f.media.state = replace(f.media.state, playback=Playback.PLAYING if playing else Playback.PAUSED,
+                                track=replace(f.media.state.track, album="Exemplo", duration_us=199667000))
+        f.state.update(is_playing=playing, progress_ms=5000)
+        f.media.position_us = lambda: 5000000
+        self.link.clock = lambda: 100
+        self.refresh()
+
+    def second_sample(self):
+        self.link.clock = lambda: 101.25
+        handle = self.link.followup
+        self.assertIsNotNone(handle)
+        handle._run()
+        handle.cancel()
+        self.f.flush()
+
+    async def test_paused_desktop_rounding_and_write_guard(self):
+        self.bind()
+        self.offset_track(4999, playing=False)
+        self.assertIsNone(self.link())
+        self.second_sample()
+        bound = self.link()
+        self.assertIsNotNone(bound)
+        results = []
+
+        def verify():
+            self.link.verify(bound, Gio.Cancellable(), lambda live, *_: results.append(bool(live and live())))
+            self.f.flush()
+
+        verify()
+        self.f.state.update(progress_ms=6000)
+        self.f.media.position_us = lambda: 6000000
+        verify()
+        self.assertEqual(results, [True, False])
+        self.assertIsNone(self.link())
+
+    async def test_offset_requires_same_item_duration_and_stationary_pause(self):
+        f = self.f
+        for drift in (4998, 5002, -4998, -5002):
+            self.offset_track(drift, playing=False)
+            self.assertIsNone(self.link.followup)
+            self.assertIn("duração", self.link.error)
+        for change in ("posição", "duração", "URI", "pausa"):
+            with self.subTest(change=change):
+                self.offset_track(4999, playing=False)
+                if change == "posição":
+                    f.state.update(progress_ms=5200)
+                    f.media.position_us = lambda: 5200000
+                elif change == "duração":
+                    f.item["duration_ms"] += 1
+                elif change == "URI":
+                    f.item.update(id="b"*22, uri="spotify:track:" + "b"*22)
+                else:
+                    f.state.update(is_playing=True)
+                self.second_sample()
+                self.assertIsNone(self.link.offer)
+                self.assertIsNone(self.link.alignment)
+
+    async def test_rounded_offset_while_playing(self):
+        for drift in (4999, 5001, -5000):
+            self.offset_track(drift, playing=True)
+            self.assertIsNone(self.link.offer)
+            self.f.media.position_us = lambda: 6250000
+            self.f.state.update(progress_ms=6250)
+            self.second_sample()
+            self.assertTrue(self.link.offer)
+
     async def test_duration_exception_needs_two_advancing_clocks(self):
         f = self.f
         f.item.update(duration_ms=95000, album={"name": "Exemplo"})

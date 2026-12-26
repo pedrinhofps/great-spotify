@@ -12,11 +12,13 @@ from gi.repository import Gio
 from . import storage
 from .mpris_state import Playback, SPOTIFY, Track
 from .spotify_credentials import SCOPES
+from .spotify_library import LABELS, TOGGLE
 from .spotify_playlists import READ_PLAYER, parse_device, parse_state
 
 POLL = 15
 VALID = 22
 WRITE_WINDOW = 3
+DURATION_TOLERANCE_MS = 1000
 
 OPERATIONS = {
     "/me": "Perfil",
@@ -123,9 +125,15 @@ def _matches(raw, media, device, *, offset):
     if not track.duration_us or type(duration) is not int or duration <= 0 or state.position > duration:
         return None, "Duração ou posição da música inválida."
     difference = abs(duration - track.duration_us // 1000)
-    if difference > 1000 and not (offset and difference == 5000 and state.playing
-                                  and track.album and abs(pos // 1000 - state.position) <= 500):
-        return None, "A duração diverge do Windows. Reproduza uma música e aguarde a sincronização."
+    if difference > DURATION_TOLERANCE_MS:
+        # O Desktop pode descontar 5 s com arredondamento de 1 ms.
+        # Toda exceção exige uma segunda amostra em _probe.
+        if not offset or abs(difference - 5000) > 1:
+            return None, "A duração diverge do Windows. Aguarde a sincronização da música."
+        if not track.album:
+            return None, "O Windows não informou o álbum para conferir a diferença de duração."
+        if abs(pos // 1000 - state.position) > (500 if state.playing else 1):
+            return None, "A posição diverge do Windows na conferência da duração."
     if track.album and (not isinstance(item.get("album"), dict)
                         or not _same_text(item["album"].get("name"), track.album)):
         return None, "O álbum diverge do Windows."
@@ -155,23 +163,28 @@ class LocalIdentity:
         self.like_issue = ""
         self.alignment = self.followup = None
         self.last_issue = None
+        self.last_write = ""
 
     def observe_result(self, method, path, status, error):
         # Apenas categorias fixas. Não reter URLs, parâmetros, corpos ou dados da conta.
         if error in ("stale", "cancelled"):
             return
         label = OPERATIONS.get(path, "Catálogo")
+        origin = f"HTTP {status}" if type(status) is int and 100 <= status <= 599 else "sem resposta HTTP"
         if path == "/me/library":
             label = "Descurtir" if method == "DELETE" else "Curtir"
+            # A releitura da biblioteca não apaga o resultado do envio.
+            if (binding := self()) and self.library.busy((binding.owner, binding.track)):
+                self.last_write = f"{label} · {origin}"
         if error:
             reason = {"network": "falha de rede", "timeout": "tempo esgotado",
                       "quota_exceeded": "cota esgotada", "rate_limited": "limite de solicitações",
                       "premium": "Premium necessário", "forbidden": "acesso negado",
                       "unauthorized": "sem autorização", "insufficient_scope": "permissão ausente",
                       "invalid_response": "resposta inválida"}.get(error, "falha na solicitação")
-            origin = f"HTTP {status}" if isinstance(status, int) and 100 <= status <= 599 else "sem resposta HTTP"
             issue = (self.session.generation, label, f"{label} · {origin} · {reason}.")
-        elif self.last_issue and self.last_issue[1] == label:
+        elif self.last_issue and (self.last_issue[1] == label or
+                                  path == "/me/library" and self.last_issue[1] in ("Curtir", "Descurtir")):
             issue = None
         else:
             return
@@ -183,14 +196,29 @@ class LocalIdentity:
         tokens = self.session.tokens
         if not tokens:
             return ""
+        issue = self.like_issue if library_scopes else ""
         if (self.last_issue and self.last_issue[0] == self.session.generation
                 and (not library_scopes or self.last_issue[1] not in ("Catálogo", "Minhas playlists", "Iniciar reprodução"))):
-            return self.last_issue[2]
+            issue = self.last_issue[2]
         scopes = READ_PLAYER | library_scopes if library_scopes else SCOPES
         missing = scopes - tokens.scopes
         if missing:
-            return "Atualize a autorização. Faltam " + ", ".join(sorted(missing)) + "."
-        return self.like_issue if library_scopes else ""
+            return issue or "Atualize a autorização. Faltam " + ", ".join(sorted(missing)) + "."
+        if library_scopes != TOGGLE:
+            return issue
+        target = self.target(self.media.state)
+        track = "Faixa confirmada" if target else "Faixa não confirmada"
+        permission = "Escrita permitida no plugin" if self.library.confirmed else "Escrita não confirmada"
+        state = LABELS[self.library.state_for(target)] if target in self.library.targets else "Sem consulta"
+        summary = f"{track} · {permission} · {state}"
+        if self.last_write and not issue.startswith(self.last_write):
+            last = " · Último envio · " + self.last_write
+            # O inspector limita o diagnóstico a 200 caracteres. Priorizar o bloqueio.
+            if len(summary + last + ". " + issue) <= 200:
+                summary += last
+        elif not self.last_write and not issue:
+            summary += " · Sem envio"
+        return summary + ". " + issue if issue else summary + "."
 
     def _source(self):
         account = self.library.account
@@ -282,6 +310,7 @@ class LocalIdentity:
         self.resolving = bool(source)
         self.retry_at = None
         self.like_issue = ""
+        self.last_write = ""
         if self.pending:
             self.pending.cancel()
         if self.timer:
@@ -319,6 +348,7 @@ class LocalIdentity:
             self.expires = self.clock() + VALID
             if binding != self.binding:
                 self.like_issue = ""
+                self.last_write = ""
             self.offer = self.binding = None
             self.error = {"network": "Sem conexão com a internet.", "timeout": "O Spotify demorou a responder.",
                           "forbidden": "O Spotify recusou o acesso.", "premium": "Spotify Premium necessário.",
@@ -375,13 +405,14 @@ class LocalIdentity:
                 binding = LocalBinding(*source[:4], device.signature, state.track, source[4])
                 duration = reply.data["item"]["duration_ms"]
                 drift = duration - source[4].duration_us // 1000
-                if abs(drift) == 5000:
-                    # Desvio constante observado no Desktop. Exigir confirmação temporal
-                    # adicional, restrita à mesma fonte, URI, duração e dispositivo.
+                if abs(drift) > DURATION_TOLERANCE_MS:
                     pos, now = self.media.position_us() // 1000, self.clock()
+                    # Em pausa, as duas posições precisam permanecer idênticas
+                    # às da primeira amostra, inclusive na verificação do toque.
+                    alignment = binding, drift, None if state.playing else (pos, state.position)
                     if writing:
-                        if self.alignment != (binding, drift) or self.clock() >= self.expires:
-                            fail("local", "Revalidação · O alinhamento da duração expirou ou mudou.")
+                        if self.alignment != alignment or now >= self.expires:
+                            fail("local", "Revalidação · A duração ou posição mudou ou a confirmação expirou.")
                             return
                     elif previous is None:
                         def again():
@@ -391,20 +422,25 @@ class LocalIdentity:
                                                  scopes=READ_PLAYER, cancel=cancel, group=object())
                             else:
                                 fail("local")
-                        sample = binding, drift, pos, state.position, now
+                        sample = alignment, pos, state.position, now
                         self.followup = asyncio.get_running_loop().call_later(1.25, again)
                         return
                     else:
-                        elapsed = (now - previous[4]) * 1000
-                        if (previous[:2] != (binding, drift) or elapsed < 1200
-                                or abs(pos - previous[2] - elapsed) > 400
-                                or abs(state.position - previous[3] - elapsed) > 400):
+                        first, local_pos, remote_pos, start = previous
+                        elapsed = (now - start) * 1000
+                        if first != alignment or elapsed < 1200:
+                            fail("local", "Sincronização · As duas leituras da faixa não coincidiram.")
+                            return
+                        if state.playing and (abs(pos - local_pos - elapsed) > 400
+                                              or abs(state.position - remote_pos - elapsed) > 400):
                             fail("local", "Sincronização · O avanço da faixa nas duas leituras não coincidiu.")
                             return
-                        self.alignment = binding, drift
-                elif previous is not None:
+                        self.alignment = alignment
+                elif previous is not None or (writing and self.alignment is not None):
                     fail("local", "Sincronização · A diferença de duração mudou durante a consulta.")
                     return
+                elif not writing:
+                    self.alignment = None
                 done(binding, state, "", "")
 
             self.api.request("GET", "/me/player", observed, scopes=READ_PLAYER, cancel=cancel, group=group)
