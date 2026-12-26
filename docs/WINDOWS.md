@@ -1,8 +1,24 @@
-# Windows x64 · Preview 5
+# Windows x64 · 1.1.0
 
-[Instalação manual, atualização e recuperação](INSTALACAO-WINDOWS.md). O pacote 1.1.0-preview.5 mantém onze ações visíveis e o UUID .encoder oculto. A Wide só admite tela. Os dials e a origem (0,0) continuam sem imagens do plugin. Nunca sobrepor o executável em uso.
+[Instalação manual](INSTALACAO-WINDOWS.md) · [Atualização e recuperação](ATUALIZAR.md) · [Conta Spotify](SPOTIFY.md)
 
-## Curtir e Descurtir na Preview 5
+A candidata mantém onze ações visíveis e o UUID `.encoder` oculto. A Wide é um painel. Os dials e a origem (0,0) continuam sem imagens do plugin. O proprietário confirmou a Preview 5 em uma D200X física, inclusive Curtir. A evidência física não se estende automaticamente à candidata.
+
+## Execução e atualização
+
+A partir da 1.1.0, o Taurilanzi usa o Python integrado para iniciar `launch.py`. O iniciador confere o conteúdo do runtime e prepara uma cópia versionada em `%LOCALAPPDATA%\Great Spotify\runtime`. O executável e as DLLs permanecem fora da pasta de importação durante o uso. A migração de qualquer Preview continua exigindo remoção pelo gerenciador antes de importar. A substituição dos arquivos pelo host não é transacional.
+
+No Taurilanzi Windows 2026.1223.2019 com D200X e D200 virtuais, a tentativa de substituir a Preview 5 em execução reproduziu o erro 5. A sequência 1.1.0 → 1.1.1-lab → 1.1.0 pelo importador dispensou a remoção. Permaneceram 16 atribuições, seus ajustes e o arquivo DPAPI com dados fictícios. A versão intermediária é apenas de laboratório. O resultado não comprova a restauração de uma conta pessoal nem o comportamento de outros hosts.
+
+O ZIP inclui os avisos em `THIRD_PARTY_NOTICES.md`, as licenças e o inventário em `licenses/components.json`. Para testar uma biblioteca modificada em cópia própria, siga as instruções de regeneração do iniciador nesses avisos. O histórico de laboratório abaixo registra decisões e limitações de builds anteriores. Para instalação e recuperação, use os guias atuais.
+
+### Distribuição da candidata
+
+O inventário associa as DLLs, extensões Python, typelibs e fontes aos pacotes de origem. Os hashes dos arquivos MSYS2 vêm dos índices dos pacotes verificados no preparo. O plugin só entrega decodificadores GdkPixbuf para PNG, JPEG e WebP. O SVG usa librsvg. Mesmo sem decodificador TIFF separado, a biblioteca GdkPixbuf deste ambiente importa libtiff, que importa libjbig. O pacote MSYS2 de [JBIG-KIT](https://www.cl.cam.ac.uk/~mgk25/jbigkit/) declara GPL-2.0. Antes da distribuição pública, revisar a compatibilidade das licenças e a disponibilização do código correspondente, inclusive das dependências indiretas. A licença MIT do plugin cobre apenas código e arte próprios ou já licenciados sob MIT.
+
+## Histórico de desenvolvimento
+
+### Curtir e Descurtir na Preview 5
 
 Na faixa de álbum do ensaio real, o Windows informou 4.999 ms a menos que o Spotify. A Preview 4 exigia uma diferença exata de 5.000 ms e a reprodução em andamento. A faixa estava pausada. A identificação falhou antes de consultar a biblioteca, embora a mesma URI aceitasse inclusão e remoção pela API.
 

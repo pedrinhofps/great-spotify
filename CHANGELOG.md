@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 · Windows & Linux
+
+[Notas da candidata / Release candidate notes](docs/RELEASE-1.1.0.md)
+
+### Português brasileiro
+
+- Windows x64 com 11 ações visíveis, reprodução local por GSMTC, capas dinâmicas e painel independente na Wide Key. O Linux continua usando MPRIS e Secret Service.
+- Editor de quatro movimentos por dial na D200X no Windows. Atribuições legadas do encoder são preservadas. Volume interno experimental pela barra do Spotify Desktop, com passos, limites e restauração.
+- OAuth PKCE com porta dinâmica no Windows e autorização persistente por DPAPI. Curtir e Playlists conferem o computador e a faixa. Corrigida a identificação de faixas pausadas com diferença de duração arredondada.
+- Execução do plugin Windows em cópia verificada fora da pasta do importador. Para migrar de uma Preview, siga a [remoção e nova importação](docs/ATUALIZAR.md).
+
+### English
+
+- Windows x64 with 11 visible actions, local playback via GSMTC, dynamic cover art and an independent Wide Key display. Linux keeps MPRIS and Secret Service.
+- Four movements per D200X dial in the Windows editor. Legacy encoder bindings are preserved. Experimental internal volume uses Spotify Desktop’s slider with separate steps, limits and restore behavior.
+- OAuth PKCE with a dynamic Windows port and persistent authorization through DPAPI. Likes and playlists verify the computer and track. Fixed identification of paused tracks with rounded duration differences.
+- The Windows plugin runs from a verified copy outside the importer’s folder. To migrate from a Preview, follow the [removal and reimport steps](docs/UPDATE.md).
+
 ## 1.0.1 · Action Icons
 
 ### Português brasileiro
