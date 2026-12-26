@@ -28,6 +28,8 @@ WHEELS = {
 
 
 def prepare(base, cache):
+    from windows_licenses import record_package
+
     base.mkdir(parents=True, exist_ok=False)
     if not str(base).isascii():
         raise ValueError("Use diretório ASCII para as ferramentas de compilação.")
@@ -50,10 +52,13 @@ def prepare(base, cache):
 
     packages = [(name, pair[0], "https://repo.msys2.org/mingw/ucrt64/" + name)
                 for name, pair in LOCK["msys2"].items()]
+    provenance = {"packages": {}, "files": {}}
     with ThreadPoolExecutor(6) as workers:
         for archive in workers.map(fetch, packages):
+            record_package(provenance, archive, system / "tar.exe", LOCK["msys2"])
             subprocess.run([system / "tar.exe", "-xf", archive, "--exclude=*.a", "--exclude=*.h",
                             "--exclude=*.pyc", "--exclude=*.mo", "ucrt64/"], cwd=base, check=True)
+    (base / "provenance.json").write_text(json.dumps(provenance), encoding="utf8")
     for package, digest in WHEELS.items():
         name = package + ("-py3-none-any.whl" if package.startswith("h11-") else "-py2.py3-none-any.whl")
         project, version = package.split("-")

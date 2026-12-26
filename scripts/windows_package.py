@@ -1,23 +1,34 @@
-"""Build de desenvolvimento. Uma pasta sdPlugin e nenhum runtime externo."""
+"""Uma pasta sdPlugin com entrada do Taurilanzi e runtime Windows x64."""
 import hashlib
 import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from package import PACKAGE_FILES
+from windows_launcher import digest as runtime_digest
+
+
+def launcher(app):
+    """Gerar novamente após substituir bibliotecas por versões modificadas."""
+    template = Path(__file__).with_name("windows_launcher.py").read_text("utf8")
+    return template.replace('EXPECTED = ""', f'EXPECTED = "{runtime_digest(app)}"', 1)
 
 
 def build(base, bundle, python, run, qa):
+    from windows_licenses import add_notices
+
     scripts = Path(__file__).resolve().parent
     name = "GreatSpotifyQA" if qa else "GreatSpotify"
-    version = "1.1.0-dev.8g2r.1" if qa else "1.1.0-preview.5"
     dest = base / name
     dest.mkdir()
     manifest = json.loads((bundle / "manifest.json").read_text("utf8"))
+    version = manifest["Version"] + ("-qa" if qa else "")
     manifest.pop("CodePathLin")
+    # Em outros sistemas o fallback PE é recusado pelo importador. No Windows
+    # o CodePathWin tem precedência e usa o Python embutido no Taurilanzi.
     manifest.update(Version=version, OS=[{"Platform": "windows"}],
-                    CodePathWin=name+".exe", CodePath=name+".exe",
-                    Description="Great Spotify 1.1.0 Windows Preview 5 · Spotify e mídia local na Wide Key.")
+                    CodePathWin=name+".exe" if qa else "launch.py", CodePath=name+".exe",
+                    Description="Controles locais do Spotify e mídia do Windows na Wide Key.")
     import sys
     sys.path.insert(0, str(bundle))
     from great_spotify.encoders import experimental_manifest
@@ -43,26 +54,16 @@ def build(base, bundle, python, run, qa):
         "--name", name, "--paths", bundle, *flags, "--distpath", dest, entry, cwd=dest)
     app = dest / name
     archive = dest / f"Great-Spotify-{version}-Windows-x64.zip"
-    with ZipFile(archive, "x", ZIP_DEFLATED) as z:
+    with ZipFile(archive, "x", ZIP_DEFLATED, compresslevel=9) as z:
         def add(file, relative):
             z.write(file, bundle.name + "/" + relative)
         add(data, "manifest.json")
-        licenses = base / "ucrt64/share/licenses"
-        for file in sorted(licenses.rglob("*")):
-            if file.is_file():
-                add(file, "licenses/ucrt64/" + file.relative_to(licenses).as_posix())
-        add(base / "deps/h11-0.16.0.dist-info/licenses/LICENSE.txt", "licenses/h11.txt")
-        for info in sorted((base / "deps").glob("win32more*.dist-info/METADATA")):
-            add(info, "licenses/" + info.parent.stem + ".txt")
+        if not qa:
+            z.writestr(bundle.name + "/launch.py", launcher(app))
+        add_notices(z, bundle, base, app)
         add(bundle / "catalog/encoder.svg", "catalog/encoder.svg")
         for item in PACKAGE_FILES:
             if item == "THIRD_PARTY_NOTICES.md":
-                original = (bundle / item).read_text("utf8")
-                z.writestr(bundle.name + "/" + item,
-                           "# Windows x64\n\nThis personal build bundles Python, win32more, h11, "
-                           "native libraries and fonts. See licenses/ for notices from the build environment "
-                           "(a superset of the runtime), and _internal/fonts/ for font licenses. "
-                           "The packaging description below applies to Linux.\n\n" + original)
                 continue
             if not item.startswith(("great_spotify/", "assets/")) and item not in ("run-plugin", "manifest.json"):
                 add(bundle / item, item)

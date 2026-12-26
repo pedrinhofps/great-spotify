@@ -1,4 +1,4 @@
-# Third-party notices
+# Third-party notices for the Linux ZIP
 
 The plugin's source, inspector and original generated artwork are covered by the MIT license in `LICENSE`. The release ZIP does not bundle Python, native libraries, fonts, players, Taurilanzi or an Ulanzi SDK. Dependencies are loaded from the operating system; `djpeg` is invoked as a separate process. No dependency code was copied into the plugin during release preparation.
 
