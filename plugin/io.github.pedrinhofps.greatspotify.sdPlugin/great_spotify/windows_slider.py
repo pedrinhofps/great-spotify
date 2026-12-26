@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import re
+from typing import NamedTuple
 from uuid import UUID
 
 P = c_void_p
@@ -20,6 +21,12 @@ kernel.OpenProcess.restype = P
 UIA_SLIDER = 50015
 CONTROL_TYPE = 30003
 RANGE_VALUE = 10003
+
+
+class Reading(NamedTuple):
+    key: tuple
+    value: float
+    small_change: float
 
 
 def guid(value):
@@ -151,10 +158,13 @@ def access(expected=None, requested=None, valid=None):
         return None
     with slider(key[0]) as control:
         value = read(control)
-        sample = key, value
         if expected is None:
-            return sample
-        if sample != expected or window() != key or not valid():
+            try:
+                step = get(control, 9, kind=D)  # CurrentSmallChange, apenas indicativo
+            except OSError:
+                step = 0
+            return Reading(key, value, round(step, 6) if 0 < step <= 1 else 0)
+        if (key, value) != expected[:2] or window() != key or not valid():
             return False
         call(control, 3, D(requested))  # IUIAutomationRangeValuePattern.SetValue
         return True

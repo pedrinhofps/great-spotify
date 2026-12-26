@@ -82,8 +82,12 @@ class LocalVolume:
                     self._publish(None)
             await asyncio.sleep(1.25)
 
-    @staticmethod
-    def batch_delay():
+    def batch_delay(self, action, options):
+        # Se a barra arredondar uma queda curta para cima, a primeira escrita
+        # pode ficar sem confirmação e invalidar o restante do giro. Junte os
+        # eventos antes da leitura, sem ampliar o passo nem reenviar o lote.
+        if action == "volumedown" and options.step / 100 < getattr(self.sample, "small_change", 0):
+            return .120
         return .035
 
     def submit_batch(self, generation, options, stepped, current, finish):
@@ -113,7 +117,7 @@ class LocalVolume:
         self._publish(before)
         if not before or not valid():
             return Result.STALE
-        key, value = before
+        key, value = before[:2]
         if isinstance(options, MuteOptions):
             if value > 0:
                 desired = 0.
@@ -127,6 +131,8 @@ class LocalVolume:
         else:
             desired = round(stepped(value), 6)
         if desired == value:
+            self._publish(before, f"Sem envio. Confira o limite de {options.limit}% ou os giros opostos. "
+                                  f"Barra em {value:.1%}.")
             return Result.AT_LIMIT
 
         # Um único SetValue por lote. A releitura cria um novo elemento UIA
@@ -143,6 +149,8 @@ class LocalVolume:
             if not after or after[0] != key:
                 self._publish(after)
                 return Result.STALE
+            # O provedor pode publicar níveis intermediários antes de estabilizar.
+            # read() e o alvo já usam a mesma precisão de seis casas decimais.
             if sent and after[1] == desired:
                 if confirmed:
                     self._publish(after, f"Barra relida em {round(100 * after[1])}%. Confira também no Spotify.")
@@ -150,11 +158,14 @@ class LocalVolume:
                 confirmed = True
             else:
                 confirmed = False
-                if after[1] != value:
-                    break
         # Descartar giros pendentes depois de uma escrita sem confirmação.
         self.target_generation += 1
-        self._publish(after, f"Ajuste não confirmado. A barra indica {round(100 * after[1])}%.")
+        reason = ("Enviado, sem duas leituras estáveis" if sent else
+                  "Sem envio, a barra mudou" if sent is False else "Falha no acesso à barra")
+        step = getattr(before, "small_change", 0)
+        detail = f" Passo anunciado pela barra {100 * step:g} p.p." if step else ""
+        self._publish(after, f"Ajuste não confirmado. {reason}. "
+                             f"Inicial {value:.1%}, alvo {desired:.1%}, leitura {after[1]:.1%}.{detail}")
         return Result.UNCONFIRMED
 
     async def aclose(self):

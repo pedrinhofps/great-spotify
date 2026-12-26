@@ -110,6 +110,9 @@ class PlaybackControls:
         action = action_id.removeprefix(ACTION_PREFIX)
         if action == action_id or action not in ACTIONS:
             return
+        # O gesto já escolheu a ação, inclusive para mapas invertidos. A fila
+        # soma magnitudes para não subtrair um valor negativo nem anular ticks.
+        ticks = abs(ticks)
         expected = ACTION_OPTIONS.get(action)
         if settings is None or (expected is not None and not isinstance(settings.options, expected)):
             done(CommandResult.SETTINGS)
@@ -147,7 +150,8 @@ class PlaybackControls:
             first = self._pending[0]
             provider = self._provider(first.action, first.settings)
             if first.action in VOLUME_ACTIONS and hasattr(provider, "submit_batch"):
-                self._scheduled = loop.call_later(provider.batch_delay(), self._drain)
+                delay = provider.batch_delay(first.action, first.settings.options)
+                self._scheduled = loop.call_later(delay, self._drain)
             else:
                 self._scheduled = loop.call_soon(self._drain)
 
@@ -211,8 +215,8 @@ class PlaybackControls:
                         self._volume(batch, finish)
                     else:
                         def stepped(value, intents=batch):
-                            # Consolidar giros recebidos até a leitura do controle.
-                            if batched and first.ticks:
+                            # Consolidar também toques recebidos durante a leitura da barra.
+                            if batched and (first.ticks or first.action == "volumedown"):
                                 self._extend_batch(intents, True)
                             return self._stepped(value, intents)
 

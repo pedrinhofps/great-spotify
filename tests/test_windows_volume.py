@@ -1,9 +1,12 @@
 """Volume local. Acesso UIA sintético isolado do Spotify pessoal."""
 import asyncio
+from collections import namedtuple
+from contextlib import nullcontext
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from great_spotify.mpris_state import MediaState
 from great_spotify.runtime import load_manifest
@@ -28,7 +31,7 @@ class Slider:
     def state(self):
         return MediaState(volume=self.level, muted=self.level == 0)
 
-    def batch_delay(self):
+    def batch_delay(self, action, options):
         return 0
 
     def submit_batch(self, generation, options, stepped, current, finish):
@@ -127,6 +130,56 @@ class Volume(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.submit("volumedown", volumeStep=10), R.CONFIRMED)
         self.assertEqual(slider.state.volume, .3)
         self.assertEqual(self.writes, [.39, .3])
+
+    async def test_negative_ticks_count_steps_once_for_either_mapping(self):
+        slider = Slider(self.root, .2)
+        self.open(slider)
+        self.assertEqual(await self.submit("volumedown", -3, volumeStep=5, volumeLimit=0), R.CONFIRMED)
+        self.assertEqual(await self.submit("volumedown", -1, volumeStep=5), R.CONFIRMED)
+        self.assertEqual(await self.submit("volumedown", -1), R.AT_LIMIT)
+        self.assertEqual(await self.submit("volumeup", -2, volumeStep=5), R.CONFIRMED)
+        self.assertEqual(slider.history, [.05, 0., .10])
+
+    async def test_short_downward_steps_combine_before_a_rounding_slider(self):
+        from scripts.windows_display_lab import until
+        Reading = namedtuple("Reading", "key value small_change")
+        self.sample = Reading(1, .4, .1)
+        slider = await self.local()
+        # Em uma escala de 10 p.p., o empate de 35% volta a 40%.
+        self.apply = lambda value: int(value * 10 + .5) / 10
+        first = self.submit("volumedown", -1, volumeStep=5)
+        await asyncio.sleep(.055)
+        second = self.submit("volumedown", -1, volumeStep=5)
+        self.assertEqual(await asyncio.gather(first, second), [R.CONFIRMED, R.CONFIRMED])
+        self.assertEqual(self.writes, [.30])
+        self.sample = Reading(1, .3, .1)
+        first = self.submit("volumedown", volumeStep=5)
+        await until(lambda: len(self.writes) == 2)
+        late = self.submit("volumedown", volumeStep=5)
+        self.assertEqual(await asyncio.gather(first, late), [R.UNCONFIRMED, R.STALE])
+        self.assertEqual(self.writes, [.30, .25])
+        self.assertIn("alvo 25.0%, leitura 30.0%", slider.message)
+        self.assertIn("10 p.p.", slider.message)
+        self.assertLessEqual(len(slider.message), 180)
+
+    @unittest.skipUnless(os.name == "nt", "ABI do Windows")
+    def test_range_value_revalidates_and_writes_fraction_once(self):
+        from ctypes import c_float
+        from great_spotify import windows_slider as uia
+        key = (1, 2, 3)
+        values = {4: c_float(.20).value, 9: c_float(.10).value}
+        with (patch.object(uia, "window", return_value=key),
+              patch.object(uia, "slider", return_value=nullcontext("fake")),
+              patch.object(uia, "get", side_effect=lambda _, slot, **kw: values[slot]),
+              patch.object(uia, "call") as set_value):
+            before = uia.access()
+            self.assertEqual(before, (key, .20, .10))
+            self.assertTrue(uia.access(before, .15, lambda: True))
+            self.assertEqual(set_value.call_args.args[:2], ("fake", 3))
+            self.assertEqual(set_value.call_args.args[2].value, .15)
+            values[4] = .21
+            self.assertFalse(uia.access(before, .15, lambda: True))
+            set_value.assert_called_once()
 
     async def test_synthetic_external_restart_mute_fixed_and_memory(self):
         self.sample = 1, .4
