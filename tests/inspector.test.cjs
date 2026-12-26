@@ -1386,6 +1386,29 @@ test("vínculo Windows envia só ticket e geração e não altera configuraçõe
   assert.deepEqual(ui.writes(), []);
 });
 
+test("Windows exibe o motivo da falha da conta só no contexto ativo", () => {
+  const ui = inspector(false, false, true, false, "Win32");
+  ui.init(JSON.stringify({action: action.replace(".next", ".like"), context: target}));
+  ui.socket.open();
+  const field = ui.field("#spotify-diagnostic");
+  const send = (diagnostic, context = target) => ui.socket.message({event: "sendToPropertyInspector", context,
+    payload: {spotifyConnection: {
+      clientId: "1".repeat(32), redirectUri: "http://127.0.0.1:8765/callback", scopes: [],
+      message: "Conta autorizada.", connected: true, generation: 3, diagnostic,
+    }}});
+  send("Biblioteca · HTTP 403");
+  assert.equal(field.hidden, false);
+  send("Outro contexto", "outro");
+  assert.equal(field.textContent, "Biblioteca · HTTP 403");
+  send("a".repeat(201));
+  assert.ok(field.hidden);
+  send("Bloqueio local");
+  send(undefined);
+  assert.equal(field.textContent, "");
+  assert.ok(field.hidden);
+  assert.deepEqual(ui.writes(), []);
+});
+
 const playlistAction = "io.github.pedrinhofps.greatspotify.playlist";
 const playlistUri = "spotify:playlist:" + "P".repeat(22);
 const albumUri = "spotify:album:" + "A".repeat(22);
@@ -1407,6 +1430,29 @@ function playlistReply(ui, request, fields) {
 function lastPlaylist(ui) {
   return ui.socket.sent.findLast((p) => p.payload?.command === "spotify-playlists")?.payload;
 }
+
+test("Playlists retoma a seleção e lista uma vez após o login no inspector aberto", () => {
+  const ui = inspector(true, false, true, true, "Win32");
+  ui.init(JSON.stringify({action: playlistAction, context: target}));
+  ui.socket.open();
+  const account = (connected, busy, generation) => ui.socket.message({
+    event: "sendToPropertyInspector", context: target, payload: {spotifyConnection: {
+      clientId: "2".repeat(32), redirectUri: "http://127.0.0.1:8765/callback", message: "Conta de teste",
+      connected, busy, generation, scopes: connected ? ["playlist-read-private"] : [],
+    }}});
+  account(false, false, 1);
+  ui.config({schemaVersion: 2, playlistUri}, target, playlistAction);
+  account(true, true, 2);
+  assert.equal(lastPlaylist(ui), undefined);
+  account(true, false, 2);
+  account(true, false, 2);
+  const calls = ui.socket.sent.map(p => p.payload).filter(p => p?.command === "spotify-playlists");
+  assert.deepEqual(calls.map(p => p.operation), ["resolve", "mine"]);
+  assert.equal(calls[0].uri, playlistUri);
+  playlistReply(ui, calls[1], {results: [{uri: playlistUri, name: "Lista simulada"}]});
+  assert.equal(ui.field("#playlist-mine").value, playlistUri);
+  assert.deepEqual(ui.writes(), []);
+});
 
 test("Playlists cancela pesquisa anterior, limita a cadência e salva seleção após resolver", () => {
   const ui = playlistFixture();

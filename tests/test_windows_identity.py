@@ -89,6 +89,51 @@ class Identity(unittest.IsolatedAsyncioTestCase):
             f.listing["devices"] = [f.device, dict(f.device, id="two", name=name, is_active=active)]
             self.assertFalse(candidate(f.listing, "PC"))
 
+    async def test_inactive_nullable_id_does_not_hide_the_only_pc(self):
+        other = dict(self.f.device, id=None, name="Outra sala", is_active=False)
+        def resolve(**changes):
+            return candidate(dict(devices=[self.f.device, dict(other, **changes)]), "PC")
+        self.assertEqual(resolve().identity, "pc1")
+        for change in (dict(name="pc"), dict(name=""), dict(is_active=True), dict(is_active=None),
+                       dict(id="pc1"), dict(id=""), dict(name=" PC ")):
+            self.assertIsNone(resolve(**change))
+        self.assertIsNone(candidate(dict(devices=[dict(self.f.device, id=None)]), "PC"))
+        self.assertIsNone(candidate(dict(devices=[dict(self.f.device, name="computador-loca")]),
+                                    "computador-local-1"))
+
+    async def test_cover_is_not_an_identity_and_unicode_is_canonical(self):
+        f = self.f
+        f.item["name"] = " Ce\u0301u "
+        f.media.state = replace(f.media.state, track=replace(f.media.state.track, title="Céu"))
+        self.refresh()
+        self.assertFalse(self.link.confirm(self.link.ticket, True))
+        self.bind()
+        bound = self.link()
+        f.media.state = replace(f.media.state, track=replace(f.media.state.track, art_url="gsmtc://new"))
+        self.link.sync(True)
+        self.assertIs(self.link(), bound)
+        f.media.state = replace(f.media.state, track=replace(f.media.state.track, title="Ceu"))
+        self.assertIsNone(self.link())
+        self.refresh()
+        self.assertIn("título", self.link.status()["message"])
+        self.assertNotIn("Ceu", str(self.link.status()))
+
+    async def test_diagnostic_excludes_user_data_and_clears_on_recovery(self):
+        self.assertIn("user-library-read", self.link.diagnostic())
+        self.f.session.tokens.scopes = frozenset()
+        self.assertLessEqual(len(self.link.diagnostic()), 200)
+        self.assertIn("permissão", self.link.status()["message"])
+        self.link.observe_result("GET", "/playlists/private-id", 403, "private-message")
+        self.assertEqual(self.link.diagnostic(), "Catálogo · HTTP 403 · falha na solicitação.")
+        self.link.observe_result("GET", "/me/player", 200, "")
+        self.assertIn("403", self.link.diagnostic())
+        self.link.observe_result("GET", "/playlists/private-id", 200, "")
+        self.assertNotIn("403", self.link.diagnostic())
+        self.link.observe_result("PUT", "/me/library", 429, "quota_exceeded")
+        self.assertIn("Curtir · HTTP 429", self.link.diagnostic())
+        self.f.session.generation += 1
+        self.assertNotIn("429", self.link.diagnostic())
+
     async def test_real_uri_and_timeline_required(self):
         f = self.f
         device = candidate(f.listing, "PC")

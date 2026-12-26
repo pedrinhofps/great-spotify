@@ -20,6 +20,7 @@ class WindowsWeb:
         self.api = SpotifyApi(self.session, self.http, scheduler=self.scheduler)
         self.library = SpotifyLibrary(self.api, self.session, self.later)
         self.identity = LocalIdentity(self.api, media, self.library, hostname=hostname)
+        self.api.on_result = self.identity.observe_result
         self.library.identity = self.identity
         self.playlists = SpotifyPlaylists(self.api, self.session, PlaylistMemory.local(),
                                          later=lambda ms, fn: self.later(ms / 1000, fn),

@@ -538,8 +538,10 @@ class HostSession:
             return
         self.spotify_local = self.media is not None and self.media.available
         status = {**self.spotify.status(), "mpris": self.spotify_local, "generation": self.spotify.generation}
-        if getattr(self, "identity", None) and self.library.account:
-            status["computer"] = self.identity.status()
+        if getattr(self, "identity", None):
+            status["diagnostic"] = self.identity.diagnostic()
+            if self.library.account:
+                status["computer"] = self.identity.status()
         for context_id in tuple(self.spotify_inspectors):
             connection = status
             if self.library is not None:

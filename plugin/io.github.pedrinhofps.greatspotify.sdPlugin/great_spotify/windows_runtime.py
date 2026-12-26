@@ -5,7 +5,7 @@ from uuid import UUID
 from .controls import PlaybackControls
 from .windows_artwork import WindowsArtwork
 from .encoders import EVENTS, GESTURES, Routes, experimental_manifest
-from .runtime import ENCODER, LIKE, PLAYLIST, HostSession
+from .runtime import ENCODER, LIKE, PLAYLIST, WIDE, HostSession
 from .scheduling import AsyncScheduler
 from .settings import ACTION_PREFIX, read_settings, VolumeOptions
 
@@ -56,7 +56,10 @@ class MediaSession(HostSession):
         if self.identity and self.connected:
             wanted = (self.spotify_inspectors or self._dial_likes()
                       or any(PLAYLIST in routes.values() for routes in self.routes.bindings.values())
-                      or self.like_previews or any(self._like_bindings())
+                      # A origem (0,0) não aceita imagens, mas pode emitir comandos.
+                      or self.like_previews or any(b.action == LIKE and b.settings and not b.encoder
+                                                   for b in self.contexts.values())
+                      or any(b.settings.options.uri for _, b in self._playlist_bindings())
                       or any("showLike" in style.flags and self._wide_state(options) is self.media.state
                              for _, options, style in self._wide_sources())
                       or any(o.uri for o, _ in self.playlists.targets.values()))
@@ -88,9 +91,10 @@ class MediaSession(HostSession):
             self._sync_identity()
             # O WebView pode pedir status antes de o host anunciar o inspector.
             if (packet.event == "propertyInspectorDidAppear" and self.spotify
-                    and packet.context in self.visual_inspectors
-                    and any(action in (LIKE, PLAYLIST)
-                            for action in self.routes.bindings.get(packet.context, {}).values())):
+                    and self.visual_inspectors.get(packet.context) == packet.action
+                    and (packet.action in (LIKE, PLAYLIST, WIDE)
+                         or any(action in (LIKE, PLAYLIST)
+                                for action in self.routes.bindings.get(packet.context, {}).values()))):
                 self._spotify_command(packet.context, {"operation": "status"})
 
     def _volume_changed(self):

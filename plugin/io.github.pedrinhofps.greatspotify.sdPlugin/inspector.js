@@ -114,6 +114,7 @@ function spotifyConnection(panel, send) {
   const field = (name) => document.querySelector("#spotify-" + name);
   const client = field("client-id");
   const status = field("api-status");
+  const diagnostic = field("diagnostic");
   const account = field("account");
   const storage = field("storage");
   const connect = field("connect");
@@ -126,6 +127,9 @@ function spotifyConnection(panel, send) {
   let timer;
 
   function controls() {
+    const detail = current?.diagnostic;
+    diagnostic.textContent = typeof detail === "string" && detail.length <= 200 ? detail : "";
+    diagnostic.hidden = !diagnostic.textContent;
     const locked = !current || current.busy || current.authorizing;
     const valid = /^[0-9a-f]{32}$/i.test(client.value.trim());
     const missing = current?.connected && !SPOTIFY_SCOPES.every((scope) => current.scopes.includes(scope));

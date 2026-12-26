@@ -56,6 +56,7 @@ class SpotifyApi:
         self.limited_until = 0.0
         self.quota_until = 0.0
         self.closed = False
+        self.on_result = None
         session.on_invalidate = self.invalidate
 
     def request(self, method, path, callback, *, query=None, body=None, scopes=frozenset(),
@@ -64,14 +65,16 @@ class SpotifyApi:
         cancel = cancel if cancel is not None else Gio.Cancellable()
 
         def deliver(result):
-            if result.error or validate is None:
-                callback(result)
-                return
-            try:
-                valid = validate(result.data)
-            except (TypeError, ValueError, KeyError, IndexError):
-                valid = False
-            callback(result if valid else HttpResult(error="invalid_response"))
+            if not result.error and validate is not None:
+                try:
+                    valid = validate(result.data)
+                except (TypeError, ValueError, KeyError, IndexError):
+                    valid = False
+                if not valid:
+                    result = HttpResult(error="invalid_response", status=result.status)
+            if self.on_result:
+                self.on_result(method, path, result.status, result.error)
+            callback(result)
 
         try:
             if method not in ("GET", "PUT", "POST", "DELETE") or not isinstance(scopes, frozenset) or not scopes <= SCOPES:

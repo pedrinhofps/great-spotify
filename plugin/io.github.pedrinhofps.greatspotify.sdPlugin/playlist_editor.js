@@ -226,6 +226,7 @@ function playlistEditor(send, changed) {
     },
     show() {
       paintSelected();
+      if (connection && (connection.busy || !connection.connected)) return;
       if (PLAYLIST_URI.test(uri.value) && resolving !== uri.value) {
         resolving = uri.value;
         request("resolve", {uri: uri.value, select: false});
@@ -244,9 +245,11 @@ function playlistEditor(send, changed) {
         clearResults();
         get("execution").textContent = "";
         paintSelected();
-        if (editable && uri.value) this.show();
       }
-      if (state.busy && !state.connected) return;
+      // O cofre pode ainda estar salvando ou renovando a sessão. A primeira
+      // resposta pronta da mesma geração deve retomar a seleção e a listagem.
+      if (state.busy) return;
+      if (state.connected && editable && uri.value && !resolving) this.show();
       if (!state.connected) mineStatus.textContent = "Conecte a conta na seção Conta Spotify.";
       else if (!state.scopes.includes("playlist-read-private")) {
         mineStatus.textContent = "Atualize a autorização em Conta Spotify para carregar suas playlists.";
