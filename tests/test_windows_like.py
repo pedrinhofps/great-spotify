@@ -90,7 +90,7 @@ class LibraryHttp:
         pass
 
 
-class WindowsLike(unittest.IsolatedAsyncioTestCase):
+class LikeLab(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -122,14 +122,11 @@ class WindowsLike(unittest.IsolatedAsyncioTestCase):
         self.send(dock())
         self.send(placement("like", "like"))
         self.send(placement("widekey", "wide", visual=dict(schemaVersion=1, showLike=True)))
-        self.send(event("like", "like", "propertyInspectorDidAppear"))
-        await self.http.flush()
-        await self.track("A", PLAYLIST)
-        await self.resolve()
-        self.assertTrue(self.link.confirm(self.link.ticket, session.generation))
-        self.library.confirm("lab", session.generation)
-        await self.resolve()
-        self.assertEqual(self.http.reads, [self.uri])
+
+    def confirm(self):
+        generation = self.web.session.generation
+        self.assertTrue(self.link.confirm(self.link.ticket, generation))
+        self.library.confirm("lab", generation)
 
     def send(self, packet):
         self.host.receive(json.dumps(packet).encode())
@@ -170,6 +167,41 @@ class WindowsLike(unittest.IsolatedAsyncioTestCase):
 
     def images(self):
         return {p["context"]: p["payload"]["image"] for p in self.output if p["event"] == "setImage"}
+
+
+class FirstTrack(LikeLab):
+    async def test_search_without_playlist_or_inspector(self):
+        await self.track("S")
+        await self.http.flush()
+        # Deixar o agendador identificar a primeira música sem forçar _refresh.
+        await until(lambda: self.link.ticket or self.http.responses)
+        await self.http.flush()
+        self.confirm()
+        self.assertFalse(self.host.spotify_inspectors)
+        self.assertFalse(self.http.reads)
+        self.assertIsNone(self.link())
+        self.press()
+        await until(lambda: self.http.responses)
+        await self.http.flush()
+        self.check_display(True)
+        self.assertEqual(self.http.reads, [self.uri, self.uri])  # Consulta compartilhada e confirmação.
+        self.press()
+        await self.http.flush()
+        self.check_display(False)
+        self.assertEqual(self.http.writes, [("PUT", self.uri), ("DELETE", self.uri)])
+        self.assertFalse(self.web.playlists.metadata or self.web.playlists.targets or self.web.api.cache)
+
+
+class WindowsLike(LikeLab):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.send(event("like", "like", "propertyInspectorDidAppear"))
+        await self.http.flush()
+        await self.track("A", PLAYLIST)
+        await self.resolve()
+        self.confirm()
+        await self.resolve()
+        self.assertEqual(self.http.reads, [self.uri])
 
     async def test_sources_and_empty_playlist_cache(self):
         cases = (("B", "pesquisa", None), ("C", "álbum", {"uri": "spotify:album:" + "c"*22}),
